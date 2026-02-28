@@ -1,5 +1,6 @@
 package com.example.petcli.config
 
+import io.github.cdimascio.dotenv.dotenv
 import java.util.Properties
 
 data class AppProperties(
@@ -16,8 +17,14 @@ data class AppProperties(
                 ?: error("Missing resource file: pet-processor.properties")
             stream.use(props::load)
 
-            val apiKey = System.getenv("GOOGLE_API_KEY")
-                ?: error("GOOGLE_API_KEY is required in your environment")
+            val env = dotenv {
+                ignoreIfMalformed = true
+                ignoreIfMissing = true
+            }
+
+            val apiKey = env["GOOGLE_API_KEY"]
+                ?: System.getenv("GOOGLE_API_KEY")
+                ?: error("GOOGLE_API_KEY is required in .env or environment variables")
 
             return AppProperties(
                 apiKey = apiKey,
