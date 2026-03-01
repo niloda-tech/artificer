@@ -1,1 +1,1 @@
-rootProject.name = "pet-goap-cli"
+rootProject.name = "artificer"

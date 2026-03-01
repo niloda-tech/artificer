@@ -1,0 +1,15 @@
+[versions]
+kotlin = "2.2.0"
+clikt = "5.0.1"
+koog-agents = "0.6.3"
+kotlinx-coroutines = "1.10.2"
+dotenv-kotlin = "6.5.1"
+
+[libraries]
+clikt = { module = "com.github.ajalt.clikt:clikt", version.ref = "clikt" }
+koog-agents = { module = "ai.koog:koog-agents", version.ref = "koog-agents" }
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+dotenv-kotlin = { module = "io.github.cdimascio:dotenv-kotlin", version.ref = "dotenv-kotlin" }
+
+[plugins]
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
