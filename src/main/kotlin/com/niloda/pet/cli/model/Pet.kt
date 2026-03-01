@@ -1,4 +1,4 @@
-package com.example.petcli.model
+package com.niloda.pet.cli.model
 
 data class Pet(
     val name: String? = null,

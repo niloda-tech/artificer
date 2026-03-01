@@ -1,4 +1,4 @@
-package com.example.petcli.config
+package com.niloda.pet.cli.config
 
 import io.github.cdimascio.dotenv.dotenv
 import java.util.Properties
@@ -28,7 +28,7 @@ data class AppProperties(
 
             return AppProperties(
                 apiKey = apiKey,
-                model = props.getProperty("processor.model", "gemini-2.5-flash-lite"),
+                model = props.getProperty("processor.model", "gemini-2.5-flash"),
                 maxIterations = props.getProperty("processor.maxIterations", "40").toInt(),
                 agentName = props.getProperty("processor.agentName", "pet-goap-processor")
             )

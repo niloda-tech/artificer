@@ -19,7 +19,7 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.example.petcli.MainKt")
+    mainClass.set("com.niloda.pet.cli.MainKt")
 }
 
 tasks.named<JavaExec>("run") {

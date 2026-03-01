@@ -1,12 +1,12 @@
-package com.example.petcli.processor
+package com.niloda.pet.cli.processor
 
 import ai.koog.agents.ext.tool.AskUser
 import ai.koog.agents.planner.AIAgentPlannerStrategy
 import ai.koog.agents.planner.PlannerAIAgent
 import ai.koog.prompt.executor.model.PromptExecutor
-import com.example.petcli.agent.QuestionFormatterAgent
-import com.example.petcli.config.PlannerFactories
-import com.example.petcli.model.Pet
+import com.niloda.pet.cli.agent.QuestionFormatterAgent
+import com.niloda.pet.cli.config.PlannerFactories
+import com.niloda.pet.cli.model.Pet
 
 class PetGoalOrientedProcessor(
     private val promptExecutor: PromptExecutor,

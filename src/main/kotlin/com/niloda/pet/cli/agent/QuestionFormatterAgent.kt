@@ -1,0 +1,32 @@
+package com.niloda.pet.cli.agent
+
+import ai.koog.agents.core.agent.AIAgentService
+import ai.koog.prompt.executor.model.PromptExecutor
+import ai.koog.prompt.llm.LLModel
+import com.niloda.pet.cli.model.Pet
+
+class QuestionFormatterAgent(
+    promptExecutor: PromptExecutor,
+    model: LLModel
+) {
+    private val agentService = AIAgentService(
+        promptExecutor = promptExecutor,
+        systemPrompt = """
+            You are a CLI prompt formatter.
+            Rewrite the requested field prompt into one short, friendly, direct question.
+            Analyze the 'Current pet state'. If specific details (like name or type) are present, use them to make the question more personal and dynamic.
+            Return only the final question text.
+        """.trimIndent(),
+        llmModel = model
+    )
+
+    suspend fun formatQuestion(field: String, currentPet: Pet): String {
+        return agentService.createAgentAndRun(
+            """
+            Field needed: $field
+            Current pet state: $currentPet
+            Base prompt: Please provide the pet's $field.
+            """.trimIndent()
+        ).trim().ifBlank { "Please provide the pet's $field." }
+    }
+}

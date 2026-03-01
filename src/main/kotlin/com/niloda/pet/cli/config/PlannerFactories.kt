@@ -1,17 +1,17 @@
-package com.example.petcli.config
+package com.niloda.pet.cli.config
 
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.planner.goap.GOAPPlanner
 import ai.koog.agents.planner.goap.goap
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.google.GoogleModels
-import com.example.petcli.processor.PetGoalOrientedProcessor
-import com.example.petcli.model.Pet
+import com.niloda.pet.cli.processor.PetGoalOrientedProcessor
+import com.niloda.pet.cli.model.Pet
 import kotlin.reflect.typeOf
 
 object PlannerFactories {
     fun modelFor(properties: AppProperties) = when (properties.model.lowercase()) {
-        "gemini-2.5-flash-lite", "gemini2_5flashlite" -> GoogleModels.Gemini2_5FlashLite
+        "gemini-2.5-flash", "gemini2_5flashlite" -> GoogleModels.Gemini2_5FlashLite
         else -> GoogleModels.Gemini2_5FlashLite
     }
 
