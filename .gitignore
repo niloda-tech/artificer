@@ -1,5 +1,6 @@
 .env
-.gradle
-.idea
+.gradle/
+.idea/
+.vscode/
 build/
 **/build/
