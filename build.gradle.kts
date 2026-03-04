@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.kotlin.kapt)
     application
 }
 
@@ -12,6 +13,8 @@ dependencies {
     implementation(libs.koog.agents)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.dotenv.kotlin)
+    implementation(project(":builder-annotations"))
+    kapt(project(":builder-processor"))
 }
 
 kotlin {

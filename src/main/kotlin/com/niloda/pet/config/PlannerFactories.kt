@@ -1,4 +1,4 @@
-package com.niloda.pet.cli.config
+package com.niloda.pet.config
 
 import ai.koog.agents.core.agent.config.AIAgentConfig
 import ai.koog.agents.planner.goap.GOAPPlanner
@@ -6,7 +6,7 @@ import ai.koog.agents.planner.goap.goap
 import ai.koog.prompt.dsl.prompt
 import ai.koog.prompt.executor.clients.google.GoogleModels
 import com.niloda.pet.cli.processor.PetGoalOrientedProcessor
-import com.niloda.pet.cli.model.Pet
+import com.niloda.pet.Pet
 import kotlin.reflect.typeOf
 
 object PlannerFactories {
@@ -33,46 +33,56 @@ object PlannerFactories {
             action(
                 name = "Ask for pet name",
                 precondition = { pet -> pet.name.isNullOrBlank() },
-                belief = { pet -> pet.copy(name = "set") },
+                belief = { pet -> pet.toBuilder().name("set").build() },
                 cost = { 1.0 }
             ) { _, pet ->
-                pet.copy(name = processor.askNonBlankField("name", pet))
+                pet.toBuilder()
+                    .name(processor.askNonBlankField("name", pet))
+                    .build()
             }
 
             action(
                 name = "Ask for pet species",
                 precondition = { pet -> pet.species.isNullOrBlank() },
-                belief = { pet -> pet.copy(species = "set") },
+                belief = { pet -> pet.toBuilder().species("set").build() },
                 cost = { 1.0 }
             ) { _, pet ->
-                pet.copy(species = processor.askNonBlankField("species", pet))
+                pet.toBuilder()
+                    .species(processor.askNonBlankField("species", pet))
+                    .build()
             }
 
             action(
                 name = "Ask for pet breed",
                 precondition = { pet -> pet.breed.isNullOrBlank() },
-                belief = { pet -> pet.copy(breed = "set") },
+                belief = { pet -> pet.toBuilder().breed("set").build() },
                 cost = { 1.0 }
             ) { _, pet ->
-                pet.copy(breed = processor.askNonBlankField("breed", pet))
+                pet.toBuilder()
+                    .breed(processor.askNonBlankField("breed", pet))
+                    .build()
             }
 
             action(
                 name = "Ask for pet color",
                 precondition = { pet -> pet.color.isNullOrBlank() },
-                belief = { pet -> pet.copy(color = "set") },
+                belief = { pet -> pet.toBuilder().color("set").build() },
                 cost = { 1.0 }
             ) { _, pet ->
-                pet.copy(color = processor.askNonBlankField("color", pet))
+                pet.toBuilder()
+                    .color(processor.askNonBlankField("color", pet))
+                    .build()
             }
 
             action(
                 name = "Ask for pet age",
                 precondition = { pet -> pet.age == null },
-                belief = { pet -> pet.copy(age = 1) },
+                belief = { pet -> pet.toBuilder().age(1).build() },
                 cost = { 1.0 }
             ) { _, pet ->
-                pet.copy(age = processor.askAge(pet))
+                pet.toBuilder()
+                    .age(processor.askAge(pet))
+                    .build()
             }
 
             goal(

@@ -4,9 +4,9 @@ import ai.koog.agents.ext.tool.AskUser
 import ai.koog.agents.planner.AIAgentPlannerStrategy
 import ai.koog.agents.planner.PlannerAIAgent
 import ai.koog.prompt.executor.model.PromptExecutor
-import com.niloda.pet.cli.agent.QuestionFormatterAgent
-import com.niloda.pet.cli.config.PlannerFactories
-import com.niloda.pet.cli.model.Pet
+import com.niloda.pet.agentdriven.QuestionFormatterAgent
+import com.niloda.pet.config.PlannerFactories
+import com.niloda.pet.Pet
 
 class PetGoalOrientedProcessor(
     private val promptExecutor: PromptExecutor,
@@ -16,7 +16,7 @@ class PetGoalOrientedProcessor(
 ) {
     private val questionFormatterAgent = QuestionFormatterAgent(promptExecutor, model)
 
-    suspend fun run(initialState: Pet = Pet()): Pet {
+    suspend fun run(initialState: Pet = Pet.builder().build()): Pet {
         val planner = PlannerFactories.planner(this)
         val strategy = AIAgentPlannerStrategy(
             name = agentName,

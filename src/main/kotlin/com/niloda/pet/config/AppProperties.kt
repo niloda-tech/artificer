@@ -1,4 +1,4 @@
-package com.niloda.pet.cli.config
+package com.niloda.pet.config
 
 import io.github.cdimascio.dotenv.dotenv
 import java.util.Properties

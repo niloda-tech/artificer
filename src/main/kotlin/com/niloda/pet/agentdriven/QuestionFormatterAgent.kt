@@ -1,15 +1,15 @@
-package com.niloda.pet.cli.agent
+package com.niloda.pet.agentdriven
 
 import ai.koog.agents.core.agent.AIAgentService
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
-import com.niloda.pet.cli.model.Pet
+import com.niloda.pet.Pet
 
 class QuestionFormatterAgent(
     promptExecutor: PromptExecutor,
     model: LLModel
 ) {
-    private val agentService = AIAgentService(
+    private val agentService = AIAgentService.Companion(
         promptExecutor = promptExecutor,
         systemPrompt = """
             You are a CLI prompt formatter.

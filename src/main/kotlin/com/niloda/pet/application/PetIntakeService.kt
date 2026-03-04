@@ -1,11 +1,11 @@
 package com.niloda.pet.application
 
 import com.niloda.pet.agentdriven.AgentDrivenPetIntakeService
-import com.niloda.pet.cli.config.AppProperties
-import com.niloda.pet.cli.model.Pet
+import com.niloda.pet.config.AppProperties
+import com.niloda.pet.Pet
 
 interface PetIntakeService {
-    suspend fun runIntake(initialState: Pet = Pet()): Pet
+    suspend fun runIntake(initialState: Pet = Pet.builder().build()): Pet
 }
 
 object PetIntakeServices {

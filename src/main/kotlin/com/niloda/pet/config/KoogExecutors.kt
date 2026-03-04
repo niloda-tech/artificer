@@ -1,4 +1,4 @@
-package com.niloda.pet.cli.config
+package com.niloda.pet.config
 
 import ai.koog.prompt.executor.llms.all.simpleGoogleAIExecutor
 import ai.koog.prompt.executor.model.PromptExecutor

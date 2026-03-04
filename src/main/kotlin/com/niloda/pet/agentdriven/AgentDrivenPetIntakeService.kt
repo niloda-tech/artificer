@@ -1,10 +1,10 @@
 package com.niloda.pet.agentdriven
 
 import com.niloda.pet.application.PetIntakeService
-import com.niloda.pet.cli.config.AppProperties
-import com.niloda.pet.cli.config.KoogExecutors
-import com.niloda.pet.cli.config.PlannerFactories
-import com.niloda.pet.cli.model.Pet
+import com.niloda.pet.config.AppProperties
+import com.niloda.pet.config.KoogExecutors
+import com.niloda.pet.config.PlannerFactories
+import com.niloda.pet.Pet
 import com.niloda.pet.cli.processor.PetGoalOrientedProcessor
 
 class AgentDrivenPetIntakeService(
