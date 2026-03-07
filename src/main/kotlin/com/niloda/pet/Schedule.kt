@@ -1,14 +1,16 @@
 package com.niloda.pet
 
-import com.niloda.pet.builder.GenerateBuilder
+import com.niloda.pet.builder.Builder
 import java.time.LocalDate
 
-@GenerateBuilder
+@Builder
 data class Schedule(
     val type: ScheduleType,
     val frequency: Frequency,
     val startDate: LocalDate
 )
+
+
 
 enum class ScheduleType {
     FEEDING,

@@ -1,17 +1,13 @@
 package com.niloda.pet
 
-import com.niloda.pet.builder.GenerateBuilder
+import com.niloda.pet.builder.Builder
 
-@GenerateBuilder
+@Builder
 data class Pet(
     val name: String,
     val species: String,
     val breed: String,
     val color: String,
     val age: Int
-) {
+)
 
-    companion object {
-        fun builder(): PetBuilder = PetBuilder()
-    }
-}

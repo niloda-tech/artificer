@@ -4,9 +4,8 @@ import com.niloda.pet.application.PetIntakeServices
 import com.github.ajalt.clikt.core.CliktCommand
 import kotlinx.coroutines.runBlocking
 
-class RunProcessorCommand : CliktCommand(
-    name = "run"
-) {
+class RunProcessorCommand : CliktCommand("run") {
+
     override fun run() = runBlocking {
         val service = PetIntakeServices.fromConfig()
         val result = service.runIntake()

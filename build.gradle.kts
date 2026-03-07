@@ -22,9 +22,17 @@ kotlin {
 }
 
 application {
-    mainClass.set("com.niloda.pet.cli.MainKt")
+    mainClass.set("com.niloda.MainKt")
 }
 
 tasks.named<JavaExec>("run") {
     standardInput = System.`in`
+}
+
+tasks.named<Jar>("jar") {
+    manifest {
+        attributes["Main-Class"] = "com.niloda.MainKt"
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) })
 }

@@ -4,6 +4,7 @@ import ai.koog.agents.core.agent.AIAgentService
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
 import com.niloda.pet.Pet
+import com.niloda.pet.PetBuilder
 
 class QuestionFormatterAgent(
     promptExecutor: PromptExecutor,
@@ -20,7 +21,7 @@ class QuestionFormatterAgent(
         llmModel = model
     )
 
-    suspend fun formatQuestion(field: String, currentPet: Pet): String {
+    suspend fun formatQuestion(field: String, currentPet: PetBuilder): String {
         return agentService.createAgentAndRun(
             """
             Field needed: $field

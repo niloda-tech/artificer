@@ -44,20 +44,83 @@ class BuilderProcessor : AbstractProcessor() {
             .toList()
 
         annotatedElements.forEach { annotatedElement ->
-                if (annotatedElement.kind != ElementKind.CLASS) {
-                    processingEnv.messager.printMessage(
-                        Diagnostic.Kind.ERROR,
-                        "@$TARGET_ANNOTATION_NAME can only target classes",
-                        annotatedElement
-                    )
-                    return@forEach
+                when (annotatedElement.kind) {
+                    ElementKind.INTERFACE -> {
+                        val interfaceElement = annotatedElement as TypeElement
+                        generateInterfaceBuilderFile(interfaceElement, generatedRootPath, roundEnv)
+                    }
+                    ElementKind.CLASS -> {
+                        val typeElement = annotatedElement as TypeElement
+                        generateBuilderFile(typeElement, generatedRootPath)
+                    }
+                    else -> {
+                        processingEnv.messager.printMessage(
+                            Diagnostic.Kind.ERROR,
+                            "@$TARGET_ANNOTATION_NAME can only target classes and interfaces",
+                            annotatedElement
+                        )
+                    }
                 }
-
-                val typeElement = annotatedElement as TypeElement
-                generateBuilderFile(typeElement, generatedRootPath)
             }
 
         return true
+    }
+
+    private fun generateInterfaceBuilderFile(
+        interfaceElement: TypeElement,
+        generatedRootPath: String,
+        roundEnv: RoundEnvironment
+    ) {
+        val typeParams = interfaceElement.typeParameters
+        if (typeParams.isEmpty()) {
+            processingEnv.messager.printMessage(
+                Diagnostic.Kind.ERROR,
+                "@$TARGET_ANNOTATION_NAME on an interface requires a type parameter naming the target class",
+                interfaceElement
+            )
+            return
+        }
+
+        val targetSimpleName = typeParams[0].simpleName.toString()
+        val packageName = processingEnv.elementUtils.getPackageOf(interfaceElement).qualifiedName.toString()
+        val interfaceName = interfaceElement.simpleName.toString()
+
+        // Resolve the target class by searching root elements or by qualified name
+        val targetElement = roundEnv.rootElements
+            .filterIsInstance<TypeElement>()
+            .firstOrNull { it.simpleName.toString() == targetSimpleName }
+            ?: processingEnv.elementUtils.getTypeElement(
+                if (packageName.isBlank()) targetSimpleName else "$packageName.$targetSimpleName"
+            )
+
+        if (targetElement == null) {
+            processingEnv.messager.printMessage(
+                Diagnostic.Kind.ERROR,
+                "Could not resolve target class '$targetSimpleName' for interface $interfaceName",
+                interfaceElement
+            )
+            return
+        }
+
+        val fields = extractFields(targetElement)
+        if (fields.isEmpty()) {
+            processingEnv.messager.printMessage(
+                Diagnostic.Kind.WARNING,
+                "No properties found for $targetSimpleName; skipping builder generation",
+                interfaceElement
+            )
+            return
+        }
+
+        val builderClassName = "${targetSimpleName}Builder"
+        val packagePath = if (packageName.isBlank()) "" else packageName.replace('.', '/')
+        val outputDir = File(generatedRootPath, packagePath)
+        outputDir.mkdirs()
+
+        val outputFile = File(outputDir, "$builderClassName.kt")
+        outputFile.writeText(
+            buildInterfaceKotlinFile(packageName, targetSimpleName, interfaceName, builderClassName, fields)
+        )
     }
 
     private fun generateBuilderFile(typeElement: TypeElement, generatedRootPath: String) {
@@ -119,19 +182,15 @@ class BuilderProcessor : AbstractProcessor() {
     ): String {
         val packageBlock = if (packageName.isBlank()) "" else "package $packageName\n\n"
 
-        val propertiesBlock = fields.joinToString("\n") { field ->
-            "    var ${field.name}: ${field.builderFieldType} = null"
+        val constructorParams = fields.joinToString(",\n") { field ->
+            "    val ${field.name}: ${field.builderFieldType} = null"
         }
 
         val setterFunctionsBlock = fields.joinToString("\n\n") { field ->
-            """
-    fun ${field.name}(${field.name}: ${field.sourceType}) = apply {
-        this.${field.name} = ${field.name}
-    }
-            """.trimEnd()
+            "    fun ${field.name}(${field.name}: ${field.sourceType}) = copy(${field.name} = ${field.name})"
         }
 
-        val constructorAssignments = fields.joinToString(",\n") { field ->
+        val buildAssignments = fields.joinToString(",\n") { field ->
             val value = if (field.required) {
                 """checkNotNull(${field.name}) { "${field.name} is required" }"""
             } else {
@@ -140,20 +199,95 @@ class BuilderProcessor : AbstractProcessor() {
             "            ${field.name} = $value"
         }
 
+        val toBuilderArgs = fields.joinToString(",\n") { field ->
+            "    ${field.name} = this@toBuilder.${field.name}"
+        }
+
+        val requiredFields = fields.filter { it.required }
+        val isCompleteBody = if (requiredFields.isEmpty()) {
+            "true"
+        } else {
+            requiredFields.joinToString(" && ") { "${it.name} != null" }
+        }
+
         return buildString {
             append(packageBlock)
-            append("class $builderClassName {\n")
-            append(propertiesBlock)
-            append("\n\n")
+            append("data class $builderClassName(\n")
+            append(constructorParams)
+            append("\n) {\n")
             append(setterFunctionsBlock)
             append("\n\n")
+            append("    fun isComplete(): Boolean = $isCompleteBody\n\n")
             append("    fun build(): $targetClassName {\n")
             append("        return $targetClassName(\n")
-            append(constructorAssignments)
+            append(buildAssignments)
             append("\n")
             append("        )\n")
             append("    }\n")
-            append("}\n")
+            append("}\n\n")
+            append("fun $targetClassName.toBuilder(): $builderClassName = $builderClassName(\n")
+            append(toBuilderArgs)
+            append("\n)\n")
+        }
+    }
+
+    private fun buildInterfaceKotlinFile(
+        packageName: String,
+        targetClassName: String,
+        interfaceName: String,
+        builderClassName: String,
+        fields: List<PropertySpec>
+    ): String {
+        val packageBlock = if (packageName.isBlank()) "" else "package $packageName\n\n"
+
+        val constructorParams = fields.joinToString(",\n") { field ->
+            "    val ${field.name}: ${field.builderFieldType} = null"
+        }
+
+        val setterFunctionsBlock = fields.joinToString("\n\n") { field ->
+            "    fun ${field.name}(${field.name}: ${field.sourceType}) = copy(${field.name} = ${field.name})"
+        }
+
+        val buildAssignments = fields.joinToString(",\n") { field ->
+            val value = if (field.required) {
+                """${field.name} ?: throw IllegalArgumentException("${field.name} is required")"""
+            } else {
+                field.name
+            }
+            "            ${field.name} = $value"
+        }
+
+        val toBuilderArgs = fields.joinToString(",\n") { field ->
+            "    ${field.name} = this@toBuilder.${field.name}"
+        }
+
+        val requiredFields = fields.filter { it.required }
+        val isCompleteBody = if (requiredFields.isEmpty()) {
+            "true"
+        } else {
+            requiredFields.joinToString(" && ") { "${it.name} != null" }
+        }
+
+        return buildString {
+            append(packageBlock)
+            append("data class $builderClassName(\n")
+            append(constructorParams)
+            append("\n) : $interfaceName<$targetClassName> {\n")
+            append(setterFunctionsBlock)
+            append("\n\n")
+            append("    fun isComplete(): Boolean = $isCompleteBody\n\n")
+            append("    override fun build(): $targetClassName {\n")
+            append("        return $targetClassName(\n")
+            append(buildAssignments)
+            append("\n")
+            append("        )\n")
+            append("    }\n")
+            append("}\n\n")
+            append("fun build$targetClassName(init: $builderClassName.() -> Unit): $targetClassName =\n")
+            append("    $builderClassName().apply(init).build()\n\n")
+            append("fun $targetClassName.toBuilder(): $builderClassName = $builderClassName(\n")
+            append(toBuilderArgs)
+            append("\n)\n")
         }
     }
 
@@ -189,6 +323,6 @@ class BuilderProcessor : AbstractProcessor() {
 
     companion object {
         const val KAPT_KOTLIN_GENERATED_OPTION_NAME = "kapt.kotlin.generated"
-        const val TARGET_ANNOTATION_NAME = "com.niloda.pet.builder.GenerateBuilder"
+        const val TARGET_ANNOTATION_NAME = "com.niloda.pet.builder.Builder"
     }
 }
