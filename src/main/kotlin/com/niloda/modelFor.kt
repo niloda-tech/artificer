@@ -1,4 +1,4 @@
-package com.niloda.pet.config
+package com.niloda
 
 import ai.koog.prompt.executor.clients.google.GoogleModels
 

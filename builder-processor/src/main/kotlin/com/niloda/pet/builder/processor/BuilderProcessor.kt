@@ -1,176 +1,140 @@
 package com.niloda.pet.builder.processor
-import java.io.File
-import javax.annotation.processing.AbstractProcessor
-import javax.annotation.processing.RoundEnvironment
-import javax.annotation.processing.SupportedOptions
-import javax.annotation.processing.SupportedSourceVersion
-import javax.lang.model.SourceVersion
-import javax.lang.model.element.Element
-import javax.lang.model.element.ElementKind
-import javax.lang.model.element.Modifier
-import javax.lang.model.element.TypeElement
-import javax.lang.model.element.VariableElement
-import javax.tools.Diagnostic
 
-@SupportedSourceVersion(SourceVersion.RELEASE_17)
-@SupportedOptions(BuilderProcessor.KAPT_KOTLIN_GENERATED_OPTION_NAME)
-class BuilderProcessor : AbstractProcessor() {
-    override fun getSupportedAnnotationTypes(): Set<String> {
-        return setOf(TARGET_ANNOTATION_NAME)
-    }
+import com.google.devtools.ksp.processing.*
+import com.google.devtools.ksp.symbol.*
 
-    override fun process(
-        annotations: MutableSet<out TypeElement>,
-        roundEnv: RoundEnvironment
-    ): Boolean {
-        val generatedRootPath = processingEnv.options[KAPT_KOTLIN_GENERATED_OPTION_NAME]
-        if (generatedRootPath == null) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.ERROR,
-                "Missing kapt option: $KAPT_KOTLIN_GENERATED_OPTION_NAME"
-            )
-            return false
-        }
+class BuilderProcessor(
+    private val codeGenerator: CodeGenerator,
+    private val logger: KSPLogger
+) : SymbolProcessor {
 
-        val annotatedElements = roundEnv
-            .rootElements
-            .asSequence()
-            .filterIsInstance<TypeElement>()
-            .filter { element ->
-                element.annotationMirrors.any { mirror ->
-                    mirror.annotationType.toString() == TARGET_ANNOTATION_NAME
-                }
-            }
+    override fun process(resolver: Resolver): List<KSAnnotated> {
+        val symbols = resolver.getSymbolsWithAnnotation(TARGET_ANNOTATION_NAME)
+            .filterIsInstance<KSClassDeclaration>()
             .toList()
 
-        annotatedElements.forEach { annotatedElement ->
-                when (annotatedElement.kind) {
-                    ElementKind.INTERFACE -> {
-                        val interfaceElement = annotatedElement as TypeElement
-                        generateInterfaceBuilderFile(interfaceElement, generatedRootPath, roundEnv)
-                    }
-                    ElementKind.CLASS -> {
-                        val typeElement = annotatedElement as TypeElement
-                        generateBuilderFile(typeElement, generatedRootPath)
-                    }
-                    else -> {
-                        processingEnv.messager.printMessage(
-                            Diagnostic.Kind.ERROR,
-                            "@$TARGET_ANNOTATION_NAME can only target classes and interfaces",
-                            annotatedElement
-                        )
-                    }
-                }
+        symbols.forEach { classDeclaration ->
+            when (classDeclaration.classKind) {
+                ClassKind.INTERFACE -> generateInterfaceBuilderFile(classDeclaration, resolver)
+                ClassKind.CLASS -> generateBuilderFile(classDeclaration)
+                else -> logger.error(
+                    "@Builder can only target classes and interfaces",
+                    classDeclaration
+                )
             }
+        }
 
-        return true
+        return emptyList()
     }
 
     private fun generateInterfaceBuilderFile(
-        interfaceElement: TypeElement,
-        generatedRootPath: String,
-        roundEnv: RoundEnvironment
+        interfaceDeclaration: KSClassDeclaration,
+        resolver: Resolver
     ) {
-        val typeParams = interfaceElement.typeParameters
+        val typeParams = interfaceDeclaration.typeParameters
         if (typeParams.isEmpty()) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.ERROR,
-                "@$TARGET_ANNOTATION_NAME on an interface requires a type parameter naming the target class",
-                interfaceElement
+            logger.error(
+                "@Builder on an interface requires a type parameter naming the target class",
+                interfaceDeclaration
             )
             return
         }
 
-        val targetSimpleName = typeParams[0].simpleName.toString()
-        val packageName = processingEnv.elementUtils.getPackageOf(interfaceElement).qualifiedName.toString()
-        val interfaceName = interfaceElement.simpleName.toString()
+        val targetSimpleName = typeParams[0].name.asString()
+        val packageName = interfaceDeclaration.packageName.asString()
+        val interfaceName = interfaceDeclaration.simpleName.asString()
 
-        // Resolve the target class by searching root elements or by qualified name
-        val targetElement = roundEnv.rootElements
-            .filterIsInstance<TypeElement>()
-            .firstOrNull { it.simpleName.toString() == targetSimpleName }
-            ?: processingEnv.elementUtils.getTypeElement(
+        val targetDeclaration = resolver.getClassDeclarationByName(
+            resolver.getKSNameFromString(
                 if (packageName.isBlank()) targetSimpleName else "$packageName.$targetSimpleName"
             )
+        )
 
-        if (targetElement == null) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.ERROR,
+        if (targetDeclaration == null) {
+            logger.error(
                 "Could not resolve target class '$targetSimpleName' for interface $interfaceName",
-                interfaceElement
+                interfaceDeclaration
             )
             return
         }
 
-        val fields = extractFields(targetElement)
+        val fields = extractFields(targetDeclaration)
         if (fields.isEmpty()) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.WARNING,
+            logger.warn(
                 "No properties found for $targetSimpleName; skipping builder generation",
-                interfaceElement
+                interfaceDeclaration
             )
             return
         }
 
         val builderClassName = "${targetSimpleName}Builder"
-        val packagePath = if (packageName.isBlank()) "" else packageName.replace('.', '/')
-        val outputDir = File(generatedRootPath, packagePath)
-        outputDir.mkdirs()
-
-        val outputFile = File(outputDir, "$builderClassName.kt")
-        outputFile.writeText(
-            buildInterfaceKotlinFile(packageName, targetSimpleName, interfaceName, builderClassName, fields)
+        val file = codeGenerator.createNewFile(
+            Dependencies(true, interfaceDeclaration.containingFile!!, targetDeclaration.containingFile!!),
+            packageName,
+            builderClassName
         )
+        file.write(
+            buildInterfaceKotlinFile(packageName, targetSimpleName, interfaceName, builderClassName, fields)
+                .toByteArray()
+        )
+        file.close()
     }
 
-    private fun generateBuilderFile(typeElement: TypeElement, generatedRootPath: String) {
-        val packageName = processingEnv.elementUtils.getPackageOf(typeElement).qualifiedName.toString()
-        val targetClassName = typeElement.simpleName.toString()
+    private fun generateBuilderFile(classDeclaration: KSClassDeclaration) {
+        val packageName = classDeclaration.packageName.asString()
+        val targetClassName = classDeclaration.simpleName.asString()
         val builderClassName = "${targetClassName}Builder"
-        val fields = extractFields(typeElement)
+        val fields = extractFields(classDeclaration)
 
         if (fields.isEmpty()) {
-            processingEnv.messager.printMessage(
-                Diagnostic.Kind.WARNING,
+            logger.warn(
                 "No properties found for $targetClassName; skipping builder generation",
-                typeElement
+                classDeclaration
             )
             return
         }
 
-        val packagePath = if (packageName.isBlank()) "" else packageName.replace('.', '/')
-        val outputDir = File(generatedRootPath, packagePath)
-        outputDir.mkdirs()
-
-        val outputFile = File(outputDir, "$builderClassName.kt")
-        outputFile.writeText(buildKotlinFile(packageName, targetClassName, builderClassName, fields))
+        val file = codeGenerator.createNewFile(
+            Dependencies(true, classDeclaration.containingFile!!),
+            packageName,
+            builderClassName
+        )
+        file.write(
+            buildKotlinFile(packageName, targetClassName, builderClassName, fields).toByteArray()
+        )
+        file.close()
     }
 
-    private fun extractFields(typeElement: TypeElement): List<PropertySpec> {
-        return typeElement.enclosedElements
-            .asSequence()
-            .filter { it.kind == ElementKind.FIELD }
-            .map { it as VariableElement }
-            .filterNot { it.modifiers.contains(Modifier.STATIC) }
-            .filterNot { it.simpleName.toString().contains('$') }
-            .map { field ->
-                val kotlinType = javaTypeToKotlinType(field.asType().toString())
-                val nullable = isNullable(field)
-                val sourceType = if (nullable) "$kotlinType?" else kotlinType
-                PropertySpec(
-                    name = field.simpleName.toString(),
-                    sourceType = sourceType,
-                    builderFieldType = if (nullable) sourceType else "$sourceType?",
-                    required = !nullable
-                )
-            }
-            .toList()
+    private fun extractFields(classDeclaration: KSClassDeclaration): List<PropertySpec> {
+        val constructor = classDeclaration.primaryConstructor ?: return emptyList()
+        return constructor.parameters.mapNotNull { param ->
+            val name = param.name?.asString() ?: return@mapNotNull null
+            val type = param.type.resolve()
+            val kotlinType = type.declaration.qualifiedName?.asString()?.let { qualifiedToSimple(it) }
+                ?: type.toString()
+            val nullable = type.isMarkedNullable
+            val sourceType = if (nullable) "$kotlinType?" else kotlinType
+            PropertySpec(
+                name = name,
+                sourceType = sourceType,
+                builderFieldType = if (nullable) sourceType else "$sourceType?",
+                required = !nullable
+            )
+        }
     }
 
-    private fun isNullable(element: Element): Boolean {
-        return element.annotationMirrors.any { mirror ->
-            val name = mirror.annotationType.toString()
-            name == "org.jetbrains.annotations.Nullable" || name == "javax.annotation.Nullable"
+    private fun qualifiedToSimple(qualifiedName: String): String {
+        return when (qualifiedName) {
+            "kotlin.Byte" -> "Byte"
+            "kotlin.Short" -> "Short"
+            "kotlin.Int" -> "Int"
+            "kotlin.Long" -> "Long"
+            "kotlin.Float" -> "Float"
+            "kotlin.Double" -> "Double"
+            "kotlin.Boolean" -> "Boolean"
+            "kotlin.Char" -> "Char"
+            "kotlin.String" -> "String"
+            else -> qualifiedName
         }
     }
 
@@ -207,18 +171,21 @@ class BuilderProcessor : AbstractProcessor() {
         val isCompleteBody = if (requiredFields.isEmpty()) {
             "true"
         } else {
-            requiredFields.joinToString(" && ") { "${it.name} != null" }
+            requiredFields.joinToString(" && ") { "(${it.name} != null || \"${it.name}\" in unresolvableFields)" }
         }
 
         return buildString {
             append(packageBlock)
+            append("import com.niloda.pet.builder.Buildable\n\n")
             append("data class $builderClassName(\n")
             append(constructorParams)
-            append("\n) {\n")
+            append(",\n    val unresolvableFields: List<String> = emptyList()")
+            append("\n) : Buildable<$targetClassName, $builderClassName> {\n")
             append(setterFunctionsBlock)
             append("\n\n")
-            append("    fun isComplete(): Boolean = $isCompleteBody\n\n")
-            append("    fun build(): $targetClassName {\n")
+            append("    override fun unresolvable(fieldName: String) = copy(unresolvableFields = unresolvableFields + fieldName)\n\n")
+            append("    override fun isComplete(): Boolean = $isCompleteBody\n\n")
+            append("    override fun build(): $targetClassName {\n")
             append("        return $targetClassName(\n")
             append(buildAssignments)
             append("\n")
@@ -265,17 +232,20 @@ class BuilderProcessor : AbstractProcessor() {
         val isCompleteBody = if (requiredFields.isEmpty()) {
             "true"
         } else {
-            requiredFields.joinToString(" && ") { "${it.name} != null" }
+            requiredFields.joinToString(" && ") { "(${it.name} != null || \"${it.name}\" in unresolvableFields)" }
         }
 
         return buildString {
             append(packageBlock)
+            append("import com.niloda.pet.builder.Buildable\n\n")
             append("data class $builderClassName(\n")
             append(constructorParams)
-            append("\n) : $interfaceName<$targetClassName> {\n")
+            append(",\n    val unresolvableFields: List<String> = emptyList()")
+            append("\n) : $interfaceName<$targetClassName>, Buildable<$targetClassName> {\n")
             append(setterFunctionsBlock)
             append("\n\n")
-            append("    fun isComplete(): Boolean = $isCompleteBody\n\n")
+            append("    fun unresolvable(fieldName: String) = copy(unresolvableFields = unresolvableFields + fieldName)\n\n")
+            append("    override fun isComplete(): Boolean = $isCompleteBody\n\n")
             append("    override fun build(): $targetClassName {\n")
             append("        return $targetClassName(\n")
             append(buildAssignments)
@@ -291,29 +261,6 @@ class BuilderProcessor : AbstractProcessor() {
         }
     }
 
-    private fun javaTypeToKotlinType(javaType: String): String {
-        return when (javaType) {
-            "byte" -> "Byte"
-            "short" -> "Short"
-            "int" -> "Int"
-            "long" -> "Long"
-            "float" -> "Float"
-            "double" -> "Double"
-            "boolean" -> "Boolean"
-            "char" -> "Char"
-            "java.lang.Byte" -> "Byte"
-            "java.lang.Short" -> "Short"
-            "java.lang.Integer" -> "Int"
-            "java.lang.Long" -> "Long"
-            "java.lang.Float" -> "Float"
-            "java.lang.Double" -> "Double"
-            "java.lang.Boolean" -> "Boolean"
-            "java.lang.Character" -> "Char"
-            "java.lang.String" -> "String"
-            else -> javaType
-        }
-    }
-
     private data class PropertySpec(
         val name: String,
         val sourceType: String,
@@ -322,7 +269,12 @@ class BuilderProcessor : AbstractProcessor() {
     )
 
     companion object {
-        const val KAPT_KOTLIN_GENERATED_OPTION_NAME = "kapt.kotlin.generated"
         const val TARGET_ANNOTATION_NAME = "com.niloda.pet.builder.Builder"
+    }
+}
+
+class BuilderProcessorProvider : SymbolProcessorProvider {
+    override fun create(environment: SymbolProcessorEnvironment): SymbolProcessor {
+        return BuilderProcessor(environment.codeGenerator, environment.logger)
     }
 }

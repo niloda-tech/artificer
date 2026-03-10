@@ -8,6 +8,7 @@ repositories {
 
 dependencies {
     implementation(project(":builder-annotations"))
+    implementation(libs.ksp.api)
 }
 
 kotlin {

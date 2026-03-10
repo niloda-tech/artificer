@@ -1,4 +1,4 @@
-package com.niloda.pet
+package com.niloda.schedule
 
 import com.niloda.pet.builder.Builder
 import java.time.LocalDate

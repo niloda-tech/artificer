@@ -1,6 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
-    alias(libs.plugins.kotlin.kapt)
+    alias(libs.plugins.ksp)
     application
 }
 
@@ -13,12 +13,16 @@ dependencies {
     implementation(libs.koog.agents)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.dotenv.kotlin)
+    implementation(libs.arrow.core)
     implementation(project(":builder-annotations"))
-    kapt(project(":builder-processor"))
+    ksp(project(":builder-processor"))
 }
 
 kotlin {
     jvmToolchain(17)
+    compilerOptions {
+        freeCompilerArgs.add("-Xcontext-parameters")
+    }
 }
 
 application {

@@ -1,33 +1,38 @@
-package com.niloda.pet.agentdriven
+package com.niloda
 
 import ai.koog.agents.core.agent.AIAgentService
 import ai.koog.prompt.executor.model.PromptExecutor
 import ai.koog.prompt.llm.LLModel
-import com.niloda.pet.Pet
-import com.niloda.pet.PetBuilder
 
-class QuestionFormatterAgent(
+class QuestionFormatterAgent<T>(
     promptExecutor: PromptExecutor,
-    model: LLModel
+    model: LLModel,
+    analyzeInstruction: String,
+    private val entityLabel: String
 ) {
     private val agentService = AIAgentService.Companion(
         promptExecutor = promptExecutor,
         systemPrompt = """
             You are a CLI prompt formatter.
             Rewrite the requested field prompt into one short, friendly, direct question.
-            Analyze the 'Current pet state'. If specific details (like name or type) are present, use them to make the question more personal and dynamic.
+            $analyzeInstruction
             Return only the final question text.
         """.trimIndent(),
         llmModel = model
     )
 
-    suspend fun formatQuestion(field: String, currentPet: PetBuilder): String {
+    suspend fun formatQuestion(
+        field: String,
+        currentState: T,
+        additionalContext: String = ""
+    ): String {
         return agentService.createAgentAndRun(
             """
             Field needed: $field
-            Current pet state: $currentPet
-            Base prompt: Please provide the pet's $field.
+            Current $entityLabel state: $currentState
+            ${if(additionalContext.isNotBlank()) "Additional context: $additionalContext" else ""}
+            Base prompt: Please provide the ${entityLabel}'s $field.
             """.trimIndent()
-        ).trim().ifBlank { "Please provide the pet's $field." }
+        ).trim().ifBlank { "Please provide the ${entityLabel}'s $field." }
     }
 }
