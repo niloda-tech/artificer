@@ -1,5 +1,6 @@
 plugins {
     alias(libs.plugins.kotlin.jvm)
+    alias(libs.plugins.ksp)
     application
 }
 
@@ -12,16 +13,30 @@ dependencies {
     implementation(libs.koog.agents)
     implementation(libs.kotlinx.coroutines.core)
     implementation(libs.dotenv.kotlin)
+    implementation(libs.arrow.core)
+    implementation(project(":builder-annotations"))
+    ksp(project(":builder-processor"))
 }
 
 kotlin {
     jvmToolchain(17)
+    compilerOptions {
+        freeCompilerArgs.add("-Xcontext-parameters")
+    }
 }
 
 application {
-    mainClass.set("com.example.petcli.MainKt")
+    mainClass.set("com.niloda.MainKt")
 }
 
 tasks.named<JavaExec>("run") {
     standardInput = System.`in`
+}
+
+tasks.named<Jar>("jar") {
+    manifest {
+        attributes["Main-Class"] = "com.niloda.MainKt"
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    from(configurations.runtimeClasspath.get().map { if (it.isDirectory) it else zipTree(it) })
 }

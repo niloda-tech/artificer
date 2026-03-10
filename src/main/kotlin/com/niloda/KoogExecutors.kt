@@ -1,4 +1,4 @@
-package com.example.petcli.config
+package com.niloda
 
 import ai.koog.prompt.executor.llms.all.simpleGoogleAIExecutor
 import ai.koog.prompt.executor.model.PromptExecutor
