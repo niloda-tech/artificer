@@ -19,6 +19,13 @@ fun askPetSpecies() {
             set = { builder, value -> builder.copy(species = value) }
         ),
         default = "set",
-        validator = Validator.requireNonBlank()
+        validator = Validator.oneOf(
+            setOf(
+                "Horse",
+                "Cat",
+                "Dog",
+                "Fish"
+            )
+        )
     )
 }

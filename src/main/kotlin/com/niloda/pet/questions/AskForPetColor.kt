@@ -19,6 +19,13 @@ fun askPetColor() {
             set = { builder, value -> builder.copy(color = value) }
         ),
         default = "set",
-        validator = Validator.requireNonBlank()
+        validator = Validator.oneOf(
+            setOf(
+                "White",
+                "Orange",
+                "Tabby",
+                "Black"
+            )
+        )
     )
 }

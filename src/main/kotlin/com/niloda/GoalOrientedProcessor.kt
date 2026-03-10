@@ -6,9 +6,11 @@ import ai.koog.agents.planner.AIAgentPlannerStrategy
 import ai.koog.agents.planner.PlannerAIAgent
 import ai.koog.agents.planner.goap.GOAPPlanner
 import ai.koog.prompt.executor.model.PromptExecutor
+import ai.koog.prompt.llm.LLModel
 
 open class GoalOrientedProcessor<B>(
-    private val promptExecutor: PromptExecutor,
+    val promptExecutor: PromptExecutor,
+    val model: LLModel,
     private val maxIterations: Int,
     private val agentName: String,
     private val questionFormatterAgent: QuestionFormatterAgent<B>,

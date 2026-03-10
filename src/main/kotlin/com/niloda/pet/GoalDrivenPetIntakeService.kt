@@ -27,6 +27,7 @@ class GoalDrivenPetIntakeService(private val properties: AppProperties) : PetInt
         val entityLabel = "pet"
         val processor = GoalOrientedProcessor(
             promptExecutor = promptExecutor,
+            model = model,
             maxIterations = properties.maxIterations,
             agentName = properties.agentName,
             questionFormatterAgent = QuestionFormatterAgent(
