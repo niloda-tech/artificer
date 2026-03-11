@@ -13,6 +13,6 @@ fun plannerConfig(
         prompt = prompt("$entityName-intake-goap") {
             system(systemPrompt)
         },
-        model = GoogleModels.Gemini3_Pro_Preview,
+        model =  GoogleModels.Gemini2_5FlashLite,
         maxAgentIterations = maxIterations
     )
