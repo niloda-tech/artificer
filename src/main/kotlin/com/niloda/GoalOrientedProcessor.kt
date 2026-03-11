@@ -40,8 +40,4 @@ open class GoalOrientedProcessor<B>(
         return AskUser.execute(AskUser.Args(question)).trim()
     }
 
-//    suspend fun validateResponse(answer: String, validationPrompt: String, currentState: B): String? {
-//        return responseValidator.validate(answer, validationPrompt, currentState)
-//    }
-
 }

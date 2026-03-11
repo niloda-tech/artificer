@@ -8,6 +8,7 @@ import com.niloda.KoogExecutors
 import com.niloda.ClarificationAgent
 import com.niloda.InvalidResponse
 import com.niloda.modelFor
+import kotlin.math.max
 
 
 /**
@@ -22,12 +23,12 @@ class GoalDrivenPetIntakeService(private val properties: AppProperties) : PetInt
     context(raise: Raise<InvalidResponse>)
     override suspend fun runIntake(initialState: PetBuilder): Pet {
 
-        val promptExecutor = KoogExecutors.googleExecutor(properties.apiKey)
+//        val promptExecutor = KoogExecutors.googleExecutor(properties.apiKey)
+        val promptExecutor = KoogExecutors.anthropicExecutor(properties.apiKey)
         val model = modelFor(properties)
         val entityLabel = "pet"
         val processor = GoalOrientedProcessor(
             promptExecutor = promptExecutor,
-            model = model,
             maxIterations = properties.maxIterations,
             agentName = properties.agentName,
             questionFormatterAgent = QuestionFormatterAgent(
@@ -37,7 +38,8 @@ class GoalDrivenPetIntakeService(private val properties: AppProperties) : PetInt
                 entityLabel = entityLabel
             ),
             plannerFactory = { PlannerFactories.planner(it) },
-            agentConfigFactory = ::petPlannerConfig,
+            agentConfigFactory = { petPlannerConfig(model = model, maxIterations = it) },
+            model = model,
             clarificationAgent = ClarificationAgent(
                 promptExecutor = promptExecutor,
                 model = model,
