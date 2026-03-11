@@ -10,4 +10,11 @@ object KoogExecutors {
 
     fun anthropicExecutor(apiKey: String): PromptExecutor =
         simpleAnthropicExecutor(apiKey)
+
+    fun executorFor(provider: String, apiKey: String): PromptExecutor =
+        when (provider.lowercase()) {
+            "anthropic" -> anthropicExecutor(apiKey)
+            "google" -> googleExecutor(apiKey)
+            else -> error("Unknown provider: $provider")
+        }
 }

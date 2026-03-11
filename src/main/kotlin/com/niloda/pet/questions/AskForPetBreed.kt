@@ -19,7 +19,7 @@ fun askPetBreed() {
         default = "set",
         validator = Validator.fromPrompt(
             promptExecutor = processor.promptExecutor,
-            model = processor.model,
+            model = processor.models.validator,
             validationPrompt = """
                 The user is describing a pet whose species is already known from context.
                 Determine if the user's response is a recognized or plausible breed for that species.

@@ -5,7 +5,11 @@ import java.util.Properties
 
 data class AppProperties(
     val apiKey: String,
-    val model: String,
+    val provider: String,
+    val plannerModel: String,
+    val formatterModel: String,
+    val validatorModel: String,
+    val clarifierModel: String,
     val maxIterations: Int,
     val agentName: String
 ) {
@@ -17,21 +21,30 @@ data class AppProperties(
                 ?: error("Missing resource file: pet-processor.properties")
             stream.use(props::load)
 
+            val provider = props.getProperty("processor.provider", "anthropic")
+
             val env = dotenv {
                 ignoreIfMalformed = true
                 ignoreIfMissing = true
             }
 
-            val apiKey =
-                env["ANTHROPIC_KEY"]
-//                env["GOOGLE_API_KEY"]
-//                ?: System.getenv("GOOGLE_API_KEY")
-//                ?: error("GOOGLE_API_KEY is required in .env or environment variables")
+            val apiKey = when (provider.lowercase()) {
+                "anthropic" -> env["ANTHROPIC_KEY"]
+                    ?: error("ANTHROPIC_KEY is required in .env or environment variables")
+                "google" -> env["GOOGLE_API_KEY"]
+                    ?: error("GOOGLE_API_KEY is required in .env or environment variables")
+                else -> error("Unknown provider: $provider")
+            }
+
+            val defaultModel = "haiku"
 
             return AppProperties(
                 apiKey = apiKey,
-//                model = props.getProperty("processor.model", "gemini-2.5-flash"),
-                model = props.getProperty("processor.model", "haiku"),
+                provider = provider,
+                plannerModel = props.getProperty("processor.model.planner", defaultModel),
+                formatterModel = props.getProperty("processor.model.formatter", defaultModel),
+                validatorModel = props.getProperty("processor.model.validator", defaultModel),
+                clarifierModel = props.getProperty("processor.model.clarifier", defaultModel),
                 maxIterations = props.getProperty("processor.maxIterations", "40").toInt(),
                 agentName = props.getProperty("processor.agentName", "pet-goap-processor")
             )
