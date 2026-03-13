@@ -1,4 +1,4 @@
-package com.niloda.pet
+package com.niloda.pet.planner
 
 import ai.koog.prompt.llm.LLModel
 import com.niloda.plannerConfig

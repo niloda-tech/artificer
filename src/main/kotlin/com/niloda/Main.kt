@@ -3,9 +3,9 @@ package com.niloda
 import arrow.core.getOrElse
 import arrow.core.raise.either
 import com.github.ajalt.clikt.core.main
-import com.niloda.pet.Pet
+import com.niloda.pet.model.Pet
 import com.niloda.pet.PetIntakeService
-import com.niloda.pet.createRootCommand
+import com.niloda.pet.cli.createRootCommand
 
 fun main(args: Array<String>) {
     createRootCommand(

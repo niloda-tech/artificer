@@ -1,4 +1,4 @@
-package com.niloda
+package com.niloda.config
 
 import io.github.cdimascio.dotenv.dotenv
 import java.util.Properties

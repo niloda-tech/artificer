@@ -2,24 +2,23 @@ package com.niloda.pet.questions
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.pet.PetBuilder
-import arrow.core.raise.Raise
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Lens
-import com.niloda.InvalidResponse
+import com.niloda.Field
 import com.niloda.Validator
-import com.niloda.ask
+import com.niloda.ask.ask
 
-context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>, raise: Raise<InvalidResponse>)
+context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>)
 fun askPetSpecies() {
     ask(
-        entityName = "pet",
-        lens = Lens(
+        field = Field(
+            entityName = "pet",
             name = "species",
-            from = { it.species },
-            set = { builder, value -> builder.copy(species = value) }
+            getValue = { it.species },
+            setValue = { builder, value -> builder.copy(species = value) }
         ),
         default = "set",
-        validator = Validator.oneOf(
+    ).validateWith(
+        Validator.oneOf(
             setOf(
                 "Horse",
                 "Cat",
@@ -27,5 +26,5 @@ fun askPetSpecies() {
                 "Fish"
             )
         )
-    )
+    ).resolveByClarifying()
 }

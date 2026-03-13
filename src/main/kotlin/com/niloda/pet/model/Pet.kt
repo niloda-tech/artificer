@@ -1,4 +1,4 @@
-package com.niloda.pet
+package com.niloda.pet.model
 
 import com.niloda.pet.builder.Builder
 
@@ -10,4 +10,3 @@ data class Pet(
     val color: String,
     val age: Int
 )
-

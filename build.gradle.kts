@@ -16,6 +16,14 @@ dependencies {
     implementation(libs.arrow.core)
     implementation(project(":builder-annotations"))
     ksp(project(":builder-processor"))
+
+    testImplementation(kotlin("test"))
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.arrow.core)
+}
+
+tasks.test {
+    useJUnitPlatform()
 }
 
 kotlin {

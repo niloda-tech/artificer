@@ -3,11 +3,13 @@ package com.niloda.pet
 import arrow.core.raise.Raise
 import com.niloda.GoalOrientedProcessor
 import com.niloda.QuestionFormatterAgent
-import com.niloda.AppProperties
+import com.niloda.config.AppProperties
 import com.niloda.KoogExecutors
 import com.niloda.ClarificationAgent
 import com.niloda.InvalidResponse
 import com.niloda.modelConfigFor
+import com.niloda.pet.model.Pet
+import com.niloda.pet.planner.petPlannerConfig
 
 /**
  * [PetIntakeService] implementation that uses a GOAP (Goal-Oriented Action Planning) agent

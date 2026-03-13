@@ -1,8 +1,9 @@
 package com.niloda.pet
 
 import arrow.core.raise.Raise
-import com.niloda.AppProperties
+import com.niloda.config.AppProperties
 import com.niloda.InvalidResponse
+import com.niloda.pet.model.Pet
 
 interface PetIntakeService {
     context(raise: Raise<InvalidResponse>)

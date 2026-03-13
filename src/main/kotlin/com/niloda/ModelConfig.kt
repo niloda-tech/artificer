@@ -3,6 +3,7 @@ package com.niloda
 import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.executor.clients.google.GoogleModels
 import ai.koog.prompt.llm.LLModel
+import com.niloda.config.AppProperties
 
 data class ModelConfig(
     val planner: LLModel,

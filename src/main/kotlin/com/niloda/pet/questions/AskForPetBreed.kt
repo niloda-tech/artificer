@@ -3,21 +3,22 @@ package com.niloda.pet.questions
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.pet.PetBuilder
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Lens
+import com.niloda.Field
 import com.niloda.Validator
-import com.niloda.ask
+import com.niloda.ask.ask
 
 context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>)
 fun askPetBreed() {
     ask(
-        entityName = "pet",
-        lens = Lens(
+        field = Field(
+            entityName = "pet",
             name = "breed",
-            from = { it.breed },
-            set = { builder, value -> builder.copy(breed = value) }
+            getValue = { it.breed },
+            setValue = { builder, value -> builder.copy(breed = value) }
         ),
         default = "set",
-        validator = Validator.fromPrompt(
+    ).validateWith(
+        Validator.fromPrompt(
             promptExecutor = processor.promptExecutor,
             model = processor.models.validator,
             validationPrompt = """
@@ -30,5 +31,5 @@ fun askPetBreed() {
                 (e.g. random words, colors, numbers, or names of other animal species).
             """.trimIndent()
         )
-    )
+    ).resolveByClarifying()
 }

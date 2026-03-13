@@ -1,4 +1,4 @@
-package com.niloda.pet
+package com.niloda.pet.cli
 
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.core.subcommands
