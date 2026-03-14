@@ -2,7 +2,10 @@ package com.niloda
 
 import ai.koog.prompt.executor.clients.anthropic.AnthropicModels
 import ai.koog.prompt.executor.clients.google.GoogleModels
+import ai.koog.prompt.llm.LLMCapability
+import ai.koog.prompt.llm.LLMProvider
 import ai.koog.prompt.llm.LLModel
+import ai.koog.prompt.llm.OllamaModels
 import com.niloda.config.AppProperties
 
 data class ModelConfig(
@@ -26,9 +29,22 @@ fun resolveModel(provider: String, modelName: String): LLModel =
             "gemini-pro", "gemini-2.5-pro" -> GoogleModels.Gemini2_5Pro
             else -> error("Unknown Google model: $modelName")
         }
+        "ollama" -> when(modelName.lowercase()) {
+            "mistral" -> mistralSimple
+            else -> mistralSimple
+        }
         else -> error("Unknown provider: $provider")
     }
 
+val mistralSimple = LLModel(
+    provider = LLMProvider.Ollama,
+    id = "mistral",
+    capabilities = listOf(
+        LLMCapability.Temperature,
+        LLMCapability.Schema.JSON.Standard
+    ),
+    contextLength = 32_768,
+)
 fun modelConfigFor(properties: AppProperties): ModelConfig {
     val provider = properties.provider
     return ModelConfig(

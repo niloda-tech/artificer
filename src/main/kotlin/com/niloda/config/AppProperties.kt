@@ -33,6 +33,7 @@ data class AppProperties(
                     ?: error("ANTHROPIC_KEY is required in .env or environment variables")
                 "google" -> env["GOOGLE_API_KEY"]
                     ?: error("GOOGLE_API_KEY is required in .env or environment variables")
+                "ollama" -> ""
                 else -> error("Unknown provider: $provider")
             }
 

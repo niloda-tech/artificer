@@ -2,6 +2,7 @@ package com.niloda.scaffold
 
 import com.github.ajalt.clikt.core.CliktCommand
 import com.github.ajalt.clikt.parameters.arguments.argument
+import com.niloda.scaffold.generators.*
 import kotlinx.serialization.json.Json
 import java.io.File
 

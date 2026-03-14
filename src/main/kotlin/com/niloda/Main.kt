@@ -5,7 +5,6 @@ import arrow.core.raise.either
 import com.github.ajalt.clikt.core.main
 import com.niloda.pet.model.Pet
 import com.niloda.pet.PetIntakeService
-import com.niloda.pet.cli.createRootCommand
 import com.niloda.vehicle.model.Vehicle
 import com.niloda.vehicle.VehicleIntakeService
 
