@@ -1,6 +1,6 @@
 package com.niloda.pet.model
 
-import com.niloda.pet.builder.Builder
+import com.niloda.builder.Builder
 
 @Builder
 data class Pet(

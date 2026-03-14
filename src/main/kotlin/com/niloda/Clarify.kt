@@ -1,6 +1,6 @@
 package com.niloda
 
-import com.niloda.pet.builder.Buildable
+import com.niloda.builder.Buildable
 
 class Clarify<B: Buildable<T, B>, T, V>(
     val maxIterations: Int = 1,

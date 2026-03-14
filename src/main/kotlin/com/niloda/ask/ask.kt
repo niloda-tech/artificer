@@ -7,7 +7,7 @@ import com.niloda.Field
 import com.niloda.GoalOrientedProcessor
 import com.niloda.ResolutionStrategy
 import com.niloda.Validator
-import com.niloda.pet.builder.Buildable
+import com.niloda.builder.Buildable
 
 class Ask<B : Buildable<T, B>, T, V>(
     val field: Field<B, V>,

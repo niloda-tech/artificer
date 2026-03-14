@@ -176,7 +176,7 @@ class BuilderProcessor(
 
         return buildString {
             append(packageBlock)
-            append("import com.niloda.pet.builder.Buildable\n\n")
+            append("import com.niloda.builder.Buildable\n\n")
             append("data class $builderClassName(\n")
             append(constructorParams)
             append(",\n    val unresolvableFields: List<String> = emptyList()")
@@ -269,7 +269,7 @@ class BuilderProcessor(
     )
 
     companion object {
-        const val TARGET_ANNOTATION_NAME = "com.niloda.pet.builder.Builder"
+        const val TARGET_ANNOTATION_NAME = "com.niloda.builder.Builder"
     }
 }
 

@@ -1,6 +1,6 @@
 package com.niloda
 
-import com.niloda.pet.builder.Buildable
+import com.niloda.builder.Buildable
 
 /**
  * A read/write accessor for a single property of type [V] on an entity builder [T].

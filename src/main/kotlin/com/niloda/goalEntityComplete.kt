@@ -1,7 +1,7 @@
 package com.niloda
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
-import com.niloda.pet.builder.Buildable
+import com.niloda.builder.Buildable
 
 context(planner: GOAPPlannerBuilder<B>)
 fun <B:Buildable<*, B>> goalEntityComplete(

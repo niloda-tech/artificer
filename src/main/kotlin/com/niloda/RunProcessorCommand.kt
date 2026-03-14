@@ -5,8 +5,9 @@ import kotlinx.coroutines.runBlocking
 
 class RunProcessorCommand<T>(
     private val intakeName: String,
-    private val service: suspend () -> T
-) : CliktCommand("run") {
+    private val service: suspend () -> T,
+    commandName: String = "run"
+) : CliktCommand(commandName) {
 
     override fun run() = runBlocking {
         val result = service()

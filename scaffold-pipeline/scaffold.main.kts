@@ -63,7 +63,7 @@ fun generateModel(spec: IntakeSpec): String {
     return """
 package ${e.`package`}.model
 
-import com.niloda.pet.builder.Builder
+import com.niloda.builder.Builder
 
 @Builder
 data class ${e.name}(
@@ -82,6 +82,7 @@ import arrow.core.raise.Raise
 import com.niloda.config.AppProperties
 import com.niloda.InvalidResponse
 import ${e.`package`}.model.${e.name}
+import ${e.`package`}.model.${e.name}Builder
 
 interface ${e.name}IntakeService {
     context(raise: Raise<InvalidResponse>)
@@ -112,6 +113,7 @@ import com.niloda.ClarificationAgent
 import com.niloda.InvalidResponse
 import com.niloda.modelConfigFor
 import ${e.`package`}.model.${e.name}
+import ${e.`package`}.model.${e.name}Builder
 import ${e.`package`}.planner.${e.label}PlannerConfig
 
 class GoalDriven${e.name}IntakeService(private val properties: AppProperties) : ${e.name}IntakeService {
@@ -187,6 +189,7 @@ import com.niloda.InvalidResponse
 import ${e.`package`}.complete.${e.label}Complete
 $questionImports
 import kotlin.reflect.typeOf
+import ${e.`package`}.model.${e.name}Builder
 
 object PlannerFactories {
 
@@ -250,7 +253,7 @@ fun generateQuestionFile(spec: IntakeSpec, field: FieldSpec): String {
 package ${e.`package`}.questions
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
-import ${e.`package`}.${builderName}
+import ${e.`package`}.model.${builderName}
 import com.niloda.GoalOrientedProcessor
 import com.niloda.Field
 import com.niloda.Validator
@@ -281,7 +284,7 @@ package ${e.`package`}.complete
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.goalEntityComplete
-import ${e.`package`}.${builderName}
+import ${e.`package`}.model.${builderName}
 
 context(planner: GOAPPlannerBuilder<${builderName}>)
 fun ${e.label}Complete() {

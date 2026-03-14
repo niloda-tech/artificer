@@ -1,4 +1,4 @@
-package com.niloda.pet.builder
+package com.niloda.builder
 
 @Target(AnnotationTarget.CLASS, AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.SOURCE)
