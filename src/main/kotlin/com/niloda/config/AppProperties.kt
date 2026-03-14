@@ -14,11 +14,11 @@ data class AppProperties(
     val agentName: String
 ) {
     companion object {
-        fun load(): AppProperties {
+        fun load(propertiesFile: String = "pet-processor.properties"): AppProperties {
             val props = Properties()
             val stream = AppProperties::class.java.classLoader
-                .getResourceAsStream("pet-processor.properties")
-                ?: error("Missing resource file: pet-processor.properties")
+                .getResourceAsStream(propertiesFile)
+                ?: error("Missing resource file: $propertiesFile")
             stream.use(props::load)
 
             val provider = props.getProperty("processor.provider", "anthropic")

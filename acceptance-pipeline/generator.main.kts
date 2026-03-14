@@ -402,7 +402,7 @@ fun generateTestFile(feature: Feature): String {
     sb.appendLine("import com.niloda.InvalidResponse")
     sb.appendLine("import com.niloda.Validator")
     sb.appendLine("import com.niloda.pet.Pet")
-    sb.appendLine("import com.niloda.pet.PetBuilder")
+    sb.appendLine("import com.niloda.pet.model.PetBuilder")
     sb.appendLine("import kotlinx.coroutines.runBlocking")
     sb.appendLine("import org.junit.jupiter.api.Assertions.*")
     sb.appendLine("import org.junit.jupiter.api.DisplayName")

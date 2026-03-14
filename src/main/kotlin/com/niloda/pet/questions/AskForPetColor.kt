@@ -1,7 +1,7 @@
 package com.niloda.pet.questions
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
-import com.niloda.pet.PetBuilder
+import com.niloda.pet.model.PetBuilder
 import com.niloda.GoalOrientedProcessor
 import com.niloda.Field
 import com.niloda.Validator

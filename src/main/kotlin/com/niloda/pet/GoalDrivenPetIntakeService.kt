@@ -9,6 +9,7 @@ import com.niloda.ClarificationAgent
 import com.niloda.InvalidResponse
 import com.niloda.modelConfigFor
 import com.niloda.pet.model.Pet
+import com.niloda.pet.model.PetBuilder
 import com.niloda.pet.planner.petPlannerConfig
 
 /**

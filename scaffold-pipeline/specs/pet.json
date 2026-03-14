@@ -1,0 +1,66 @@
+{
+  "entity": {
+    "name": "Pet",
+    "label": "pet",
+    "package": "com.niloda.pet",
+    "systemPrompt": "You are a goal-oriented pet intake planner.",
+    "agentName": "pet-goap-processor",
+    "propertiesFile": "pet-processor.properties",
+    "analyzeInstruction": "Analyze the 'Current pet state'. If specific details (like name or type) are present, use them to make the question more personal and dynamic.",
+    "clarifyingInstruction": "The user's previous answer was invalid. Rephrase the question to clarify what kind of answer is expected, using the current pet state for context."
+  },
+  "fields": [
+    {
+      "name": "name",
+      "type": "String",
+      "fieldLabel": "name",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    },
+    {
+      "name": "species",
+      "type": "String",
+      "fieldLabel": "species",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "oneOf",
+        "values": ["Horse", "Cat", "Dog", "Fish"]
+      }
+    },
+    {
+      "name": "breed",
+      "type": "String",
+      "fieldLabel": "breed",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "fromPrompt",
+        "validationPrompt": "The user is describing a pet whose species is already known from context.\nDetermine if the user's response is a recognized or plausible breed for that species.\nFor example: \"Golden Retriever\" is valid for a dog, \"Siamese\" is valid for a cat,\n\"Thoroughbred\" is valid for a horse, and \"Betta\" is valid for a fish.\nAccept common breed names, mixed-breed descriptions (e.g. \"Lab mix\"), and\nwell-known variations. Reject responses that are clearly not a breed name\n(e.g. random words, colors, numbers, or names of other animal species)."
+      }
+    },
+    {
+      "name": "color",
+      "type": "String",
+      "fieldLabel": "color",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "oneOf",
+        "values": ["White", "Orange", "Tabby", "Black"]
+      }
+    },
+    {
+      "name": "age",
+      "type": "Int",
+      "fieldLabel": "age in years as a whole number",
+      "default": "1",
+      "validator": {
+        "kind": "parsing",
+        "errorReason": "Must be a non-negative integer",
+        "parseExpression": "it.toIntOrNull()?.takeIf { n -> n >= 0 }"
+      },
+      "isNullOrBlank": "{ it == null }"
+    }
+  ],
+  "cli": {
+    "intakeName": "Pet intake"
+  }
+}

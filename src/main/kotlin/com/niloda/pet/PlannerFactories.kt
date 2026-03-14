@@ -6,6 +6,7 @@ import arrow.core.raise.Raise
 import com.niloda.GoalOrientedProcessor
 import com.niloda.InvalidResponse
 import com.niloda.pet.complete.petComplete
+import com.niloda.pet.model.PetBuilder
 import com.niloda.pet.questions.*
 import kotlin.reflect.typeOf
 
