@@ -3,23 +3,22 @@ package com.niloda.vehicle.questions
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.vehicle.model.VehicleBuilder
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Field
 import com.niloda.Validator
 import com.niloda.ask.ask
+import com.niloda.ask.toField
 
 context(builder: GOAPPlannerBuilder<VehicleBuilder>, processor: GoalOrientedProcessor<VehicleBuilder>)
 fun askVehicleColor() {
     ask(
-        field = Field(
+        field = toField(
+            property = VehicleBuilder::color,
             entityName = "vehicle",
-            name = "color",
-            getValue = { it.color },
-            setValue = { builder, value -> builder.copy(color = value) }
+            setValue = { builder: VehicleBuilder, value: String? -> builder.copy(color = value) }
         ),
         default = "set",
     ).validateWith(
         Validator.oneOf(
         setOf("White", "Black", "Silver", "Red", "Blue", "Gray", "Green")
     )
-    ).resolveByClarifying()
+    ).resolveWith()
 }

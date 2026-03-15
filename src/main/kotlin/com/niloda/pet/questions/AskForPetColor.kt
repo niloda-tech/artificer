@@ -3,18 +3,19 @@ package com.niloda.pet.questions
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.pet.model.PetBuilder
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Field
 import com.niloda.Validator
 import com.niloda.ask.ask
+import com.niloda.ask.toField
 
 context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>)
 fun askPetColor() {
     ask(
-        field = Field(
+        field = toField(
+            property = PetBuilder::color,
             entityName = "pet",
-            name = "color",
-            getValue = { it.color },
-            setValue = { builder, value -> builder.copy(color = value) }
+            setValue = { builder: PetBuilder, value: String? ->
+                builder.copy(color = value)
+            }
         ),
         default = "set",
     ).validateWith(
@@ -26,5 +27,5 @@ fun askPetColor() {
                 "Black"
             )
         )
-    ).resolveByClarifying()
+    ).resolveWith()
 }

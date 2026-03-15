@@ -4,21 +4,22 @@ import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.pet.model.PetBuilder
 import com.niloda.ActionWeights
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Field
 import com.niloda.Validator
 import com.niloda.ask.ask
+import com.niloda.ask.toField
 
 context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>)
 fun askPetBreed(weights: ActionWeights? = null) {
     ask(
-        field = Field(
-            entityName = "pet",
-            name = "breed",
-            getValue = { it.breed },
-            setValue = { builder, value -> builder.copy(breed = value) }
-        ),
+        field =
+            toField(
+                property = PetBuilder::breed,
+                entityName = "pet",
+                setValue = { builder: PetBuilder, value: String? ->
+                    builder.copy(breed = value)
+                }
+            ),
         default = "set",
-        weights = weights,
     ).validateWith(
         Validator.fromPrompt(
             promptExecutor = processor.promptExecutor,
@@ -33,5 +34,5 @@ fun askPetBreed(weights: ActionWeights? = null) {
                 (e.g. random words, colors, numbers, or names of other animal species).
             """.trimIndent()
         )
-    ).resolveByClarifying()
+    ).resolveWith()
 }

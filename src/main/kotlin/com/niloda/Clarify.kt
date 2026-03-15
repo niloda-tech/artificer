@@ -7,7 +7,7 @@ class Clarify<B: Buildable<T, B>, T, V>(
     val processor: GoalOrientedProcessor<B>,
     val validator: Validator<V>,
     val markUnresolvable: (B, String) -> B,
-    val field: Field<B, V>,
+    val field: Field<B, T, V>,
 ) : ResolutionStrategy<B, V> {
 
     override suspend fun resolve(

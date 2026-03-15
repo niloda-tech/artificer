@@ -1,0 +1,56 @@
+Feature: Ask builder configures field collection actions
+
+  The ask builder wires up a field-collection action that asks the user
+  for a value, validates the response, and resolves failures using a
+  chosen strategy. It integrates with the GOAP planner so actions are
+  only attempted when the field is still missing.
+
+  Scenario: Action populates a field when the response is valid
+    GIVEN a field has no value
+    WHEN the user provides a valid response
+    THEN the field is set to the validated value
+    AND the outcome is recorded as a success
+
+  Scenario: Action invokes the resolution strategy when the response is invalid
+    GIVEN a field has no value
+    WHEN the user provides an invalid response
+    THEN the resolution strategy is invoked with the validation error
+    AND the resolved state is returned
+
+  Scenario: Field resolved through clarification records a clarification outcome
+    GIVEN a field has no value
+    AND the resolution strategy is clarification
+    WHEN the user provides an invalid response
+    AND the clarification yields a valid value
+    THEN the field is set to the clarified value
+    AND the outcome is recorded as a clarification
+
+  Scenario: Field marked unresolvable after failed clarification
+    GIVEN a field has no value
+    AND the resolution strategy is clarification
+    WHEN the user provides an invalid response
+    AND clarification fails to produce a valid value
+    THEN the field is marked as unresolvable
+    AND the outcome is recorded as unresolvable
+
+  Scenario: Action is blocked when its weight is maximum
+    GIVEN a field has no value
+    AND the action weight is the maximum cost
+    WHEN the action is evaluated
+    THEN the field is marked as unresolvable without asking the user
+    AND the outcome is recorded as unresolvable
+
+  Scenario: Action is skipped when the field already has a value
+    GIVEN a field already has a value
+    WHEN the planner evaluates the action's precondition
+    THEN the action is not eligible to run
+
+  Scenario: Action cost reflects recorded weights
+    GIVEN action weights have been configured
+    WHEN the planner evaluates the action's cost
+    THEN the cost matches the configured weight for the action
+
+  Scenario: Action cost defaults to one when no weights are configured
+    GIVEN no action weights have been configured
+    WHEN the planner evaluates the action's cost
+    THEN the cost is 1.0

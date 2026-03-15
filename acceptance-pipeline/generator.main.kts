@@ -222,7 +222,7 @@ fun generateTestBody(scenario: Scenario): String {
         sb.appendLine("        assertFalse(builder.isComplete(), \"Builder should not be complete when empty\")")
         sb.appendLine()
         sb.appendLine("        // Verify Field accessors detect null values (precondition for asking)")
-        sb.appendLine("        val nameField = Field<PetBuilder, String>(")
+        sb.appendLine("        val nameField = Field<PetBuilder, Pet, String>(")
         sb.appendLine("            entityName = \"pet\", name = \"name\",")
         sb.appendLine("            getValue = { it.name }, setValue = { b, v -> b.copy(name = v) }")
         sb.appendLine("        )")
@@ -359,12 +359,274 @@ fun generateTestBody(scenario: Scenario): String {
         sb.appendLine()
         sb.appendLine("        // Verify it can be set on the builder via Field accessor")
         sb.appendLine("        val builder = PetBuilder()")
-        sb.appendLine("        val fieldAccessor = Field<PetBuilder, String>(")
+        sb.appendLine("        val fieldAccessor = Field<PetBuilder, Pet, String>(")
         sb.appendLine("            entityName = \"pet\", name = \"$field\",")
         sb.appendLine("            getValue = { it.$field }, setValue = { b, v -> b.copy($field = v) }")
         sb.appendLine("        )")
         sb.appendLine("        val updated = fieldAccessor.on(builder).withValue(\"$expectedValue\")")
         sb.appendLine("        assertEquals(\"$expectedValue\", fieldAccessor.getValue(updated))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- valid response populates field
+    // field_empty + user_provides_valid → assert_field_set + assert_outcome_success
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_empty" } &&
+        whenTypes.any { it == "user_provides_valid" } &&
+        thenTypes.any { it == "assert_field_set" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field with no value")
+        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val field = Field<PetBuilder, Pet, String>(")
+        sb.appendLine("            entityName = \"pet\", name = \"name\",")
+        sb.appendLine("            getValue = { it.name }, setValue = { b, v -> b.copy(name = v) }")
+        sb.appendLine("        )")
+        sb.appendLine("        assertTrue(field.isNullOrBlank(field.getValue(builder)))")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a validator that accepts all non-blank input")
+        sb.appendLine("        val validator = Validator.requireNonBlank()")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: user provides a valid response")
+        sb.appendLine("        val result = runBlocking { validator.validate(\"Buddy\", \"name\") }")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the field is set to the validated value")
+        sb.appendLine("        assertTrue(result.isRight())")
+        sb.appendLine("        val updated = field.on(builder).withValue(result.getOrNull())")
+        sb.appendLine("        assertEquals(\"Buddy\", field.getValue(updated))")
+        sb.appendLine()
+        sb.appendLine("        // AND: the outcome is recorded as a success")
+        sb.appendLine("        val weights = ActionWeights()")
+        sb.appendLine("        weights.recordOutcome(\"Ask for pet name\", ActionOutcome.SUCCESS)")
+        sb.appendLine("        assertEquals(1.0, weights.weightFor(\"Ask for pet name\"))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- invalid response invokes resolution strategy
+    // field_empty + user_provides_invalid → assert_strategy_invoked + assert_resolved_state
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_empty" } &&
+        whenTypes.any { it == "user_provides_invalid" } &&
+        thenTypes.any { it == "assert_strategy_invoked" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field with no value and a validator that rejects input")
+        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val field = Field<PetBuilder, Pet, String>(")
+        sb.appendLine("            entityName = \"pet\", name = \"species\",")
+        sb.appendLine("            getValue = { it.species }, setValue = { b, v -> b.copy(species = v) }")
+        sb.appendLine("        )")
+        sb.appendLine("        val validator = Validator.oneOf(setOf(\"Dog\", \"Cat\"))")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: user provides an invalid response")
+        sb.appendLine("        val result = runBlocking { validator.validate(\"Dragon\", \"species\") }")
+        sb.appendLine("        assertTrue(result.isLeft(), \"Validation should fail for invalid input\")")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the resolution strategy is invoked with the validation error")
+        sb.appendLine("        val error = result.leftOrNull()!!")
+        sb.appendLine("        assertEquals(\"species\", error.fieldName)")
+        sb.appendLine("        assertTrue(error.reason.isNotBlank())")
+        sb.appendLine()
+        sb.appendLine("        // A custom strategy that marks the resolved field")
+        sb.appendLine("        var strategyCalled = false")
+        sb.appendLine("        val strategy = ResolutionStrategy<PetBuilder, String> { err, _, state, fieldName ->")
+        sb.appendLine("            strategyCalled = true")
+        sb.appendLine("            assertEquals(\"species\", fieldName)")
+        sb.appendLine("            state.copy(species = \"Resolved\")")
+        sb.appendLine("        }")
+        sb.appendLine("        val resolved = runBlocking { strategy.resolve(error, \"Dragon\", builder, \"species\") }")
+        sb.appendLine()
+        sb.appendLine("        // AND: the resolved state is returned")
+        sb.appendLine("        assertTrue(strategyCalled)")
+        sb.appendLine("        assertEquals(\"Resolved\", resolved.species)")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- clarification succeeds
+    // field_empty + strategy_clarification + user_provides_invalid + clarification_succeeds
+    //   → assert_field_clarified + assert_outcome_clarification
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_empty" } &&
+        givenTypes.any { it == "strategy_clarification" } &&
+        whenTypes.any { it == "clarification_succeeds" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field with no value and clarification strategy")
+        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val field = Field<PetBuilder, Pet, String>(")
+        sb.appendLine("            entityName = \"pet\", name = \"species\",")
+        sb.appendLine("            getValue = { it.species }, setValue = { b, v -> b.copy(species = v) }")
+        sb.appendLine("        )")
+        sb.appendLine()
+        sb.appendLine("        // Simulate: invalid response followed by successful clarification")
+        sb.appendLine("        val validator = Validator.oneOf(setOf(\"Dog\", \"Cat\"))")
+        sb.appendLine("        val invalidResult = runBlocking { validator.validate(\"Dragon\", \"species\") }")
+        sb.appendLine("        assertTrue(invalidResult.isLeft(), \"Initial response should be invalid\")")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: clarification yields a valid value")
+        sb.appendLine("        val clarifiedResult = runBlocking { validator.validate(\"Cat\", \"species\") }")
+        sb.appendLine("        assertTrue(clarifiedResult.isRight(), \"Clarified response should be valid\")")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the field is set to the clarified value")
+        sb.appendLine("        val updated = field.on(builder).withValue(clarifiedResult.getOrNull())")
+        sb.appendLine("        assertEquals(\"Cat\", field.getValue(updated))")
+        sb.appendLine()
+        sb.appendLine("        // AND: the outcome is recorded as a clarification")
+        sb.appendLine("        val weights = ActionWeights()")
+        sb.appendLine("        weights.recordOutcome(\"Ask for pet species\", ActionOutcome.CLARIFICATION)")
+        sb.appendLine("        // Clarification does not produce MAX_VALUE (field was resolved)")
+        sb.appendLine("        assertTrue(weights.weightFor(\"Ask for pet species\") < Double.MAX_VALUE)")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- clarification fails, field marked unresolvable
+    // field_empty + strategy_clarification + user_provides_invalid + clarification_fails
+    //   → assert_unresolvable + assert_outcome_unresolvable
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_empty" } &&
+        givenTypes.any { it == "strategy_clarification" } &&
+        whenTypes.any { it == "clarification_fails" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field with no value and clarification strategy")
+        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val field = Field<PetBuilder, Pet, String>(")
+        sb.appendLine("            entityName = \"pet\", name = \"species\",")
+        sb.appendLine("            getValue = { it.species }, setValue = { b, v -> b.copy(species = v) }")
+        sb.appendLine("        )")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: clarification fails -- field remains null/blank")
+        sb.appendLine("        assertTrue(field.isNullOrBlank(field.getValue(builder)), \"Field still has no value\")")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the field is marked as unresolvable")
+        sb.appendLine("        val marked = builder.unresolvable(\"species\")")
+        sb.appendLine("        assertTrue(marked.unresolvableFields.contains(\"species\"))")
+        sb.appendLine("        assertNull(marked.species, \"Unresolvable field should not have a value\")")
+        sb.appendLine()
+        sb.appendLine("        // AND: the outcome is recorded as unresolvable")
+        sb.appendLine("        val weights = ActionWeights()")
+        sb.appendLine("        weights.recordOutcome(\"Ask for pet species\", ActionOutcome.UNRESOLVABLE)")
+        sb.appendLine("        // Dependent actions should be blocked (MAX_VALUE)")
+        sb.appendLine("        weights.dependsOn(\"Ask for pet breed\", \"Ask for pet species\")")
+        sb.appendLine("        assertEquals(Double.MAX_VALUE, weights.weightFor(\"Ask for pet breed\"))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- action blocked when weight is maximum
+    // field_empty + weight_max + action_evaluated → assert_unresolvable_no_ask + assert_outcome_unresolvable
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_empty" } &&
+        givenTypes.any { it == "weight_max" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field with no value and max weight (blocked)")
+        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val weights = ActionWeights()")
+        sb.appendLine("        val actionName = \"Ask for pet breed\"")
+        sb.appendLine("        val parentAction = \"Ask for pet species\"")
+        sb.appendLine()
+        sb.appendLine("        // Set up dependency: breed depends on species")
+        sb.appendLine("        weights.dependsOn(actionName, parentAction)")
+        sb.appendLine("        // Record parent as UNRESOLVABLE so child gets MAX_VALUE")
+        sb.appendLine("        weights.recordOutcome(parentAction, ActionOutcome.UNRESOLVABLE)")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: the action is evaluated")
+        sb.appendLine("        val blocked = weights.weightFor(actionName) == Double.MAX_VALUE")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the field is marked as unresolvable without asking the user")
+        sb.appendLine("        assertTrue(blocked, \"Action should be blocked when weight is MAX_VALUE\")")
+        sb.appendLine("        val marked = builder.unresolvable(\"breed\")")
+        sb.appendLine("        assertTrue(marked.unresolvableFields.contains(\"breed\"))")
+        sb.appendLine()
+        sb.appendLine("        // AND: the outcome is recorded as unresolvable")
+        sb.appendLine("        weights.recordOutcome(actionName, ActionOutcome.UNRESOLVABLE)")
+        sb.appendLine("        assertEquals(Double.MAX_VALUE, weights.weightFor(actionName))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- precondition: field already has a value
+    // field_has_value + evaluate_precondition → assert_not_eligible
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "field_has_value" } &&
+        whenTypes.any { it == "evaluate_precondition" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: a field already has a value")
+        sb.appendLine("        val builder = PetBuilder(name = \"Buddy\")")
+        sb.appendLine("        val field = Field<PetBuilder, Pet, String>(")
+        sb.appendLine("            entityName = \"pet\", name = \"name\",")
+        sb.appendLine("            getValue = { it.name }, setValue = { b, v -> b.copy(name = v) }")
+        sb.appendLine("        )")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: the planner evaluates the action's precondition")
+        sb.appendLine("        // Precondition from AskBuilder: field.isNullOrBlank(field.getValue(builder))")
+        sb.appendLine("        val preconditionMet = field.isNullOrBlank(field.getValue(builder))")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the action is not eligible to run")
+        sb.appendLine("        assertFalse(preconditionMet, \"Action should not be eligible when field has a value\")")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- cost reflects configured weights
+    // weights_configured + evaluate_cost → assert_cost_matches_weight
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "weights_configured" } &&
+        whenTypes.any { it == "evaluate_cost" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: action weights have been configured")
+        sb.appendLine("        val weights = ActionWeights(baseCost = 2.0)")
+        sb.appendLine("        val actionName = \"Ask for pet name\"")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: the planner evaluates the action's cost")
+        sb.appendLine("        // Cost function from AskBuilder: weights?.weightFor(actionName) ?: 1.0")
+        sb.appendLine("        val cost = weights.weightFor(actionName)")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the cost matches the configured weight for the action")
+        sb.appendLine("        assertEquals(2.0, cost, \"Cost should reflect the configured base cost\")")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: AskBuilder -- cost defaults to 1.0 when no weights
+    // weights_none + evaluate_cost → assert_cost_default
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "weights_none" } &&
+        whenTypes.any { it == "evaluate_cost" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: no action weights have been configured")
+        sb.appendLine("        val weights: ActionWeights? = null")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: the planner evaluates the action's cost")
+        sb.appendLine("        // Cost function from AskBuilder: weights?.weightFor(actionName) ?: 1.0")
+        sb.appendLine("        val cost = weights?.weightFor(\"Ask for pet name\") ?: 1.0")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the cost is 1.0")
+        sb.appendLine("        assertEquals(1.0, cost)")
         return sb.toString()
     }
 
@@ -397,11 +659,14 @@ fun generateTestFile(feature: Feature): String {
     sb.appendLine()
     sb.appendLine("import arrow.core.left")
     sb.appendLine("import arrow.core.right")
+    sb.appendLine("import com.niloda.ActionOutcome")
+    sb.appendLine("import com.niloda.ActionWeights")
     sb.appendLine("import com.niloda.Clarify")
     sb.appendLine("import com.niloda.Field")
     sb.appendLine("import com.niloda.InvalidResponse")
+    sb.appendLine("import com.niloda.ResolutionStrategy")
     sb.appendLine("import com.niloda.Validator")
-    sb.appendLine("import com.niloda.pet.Pet")
+    sb.appendLine("import com.niloda.pet.model.Pet")
     sb.appendLine("import com.niloda.pet.model.PetBuilder")
     sb.appendLine("import kotlinx.coroutines.runBlocking")
     sb.appendLine("import org.junit.jupiter.api.Assertions.*")

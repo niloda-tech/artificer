@@ -4,22 +4,20 @@ import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import com.niloda.vehicle.model.VehicleBuilder
 import com.niloda.ActionWeights
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Field
 import com.niloda.Validator
 import com.niloda.ask.ask
+import com.niloda.ask.toField
 
 context(builder: GOAPPlannerBuilder<VehicleBuilder>, processor: GoalOrientedProcessor<VehicleBuilder>)
 fun askVehicleMake(weights: ActionWeights? = null) {
     ask(
-        field = Field(
+        field = toField(
+            property = VehicleBuilder::make,
             entityName = "vehicle",
-            name = "make",
-            getValue = { it.make },
-            setValue = { builder, value -> builder.copy(make = value) }
+            setValue = { builder: VehicleBuilder, value: String? -> builder.copy(make = value) }
         ),
         default = "set",
-        weights = weights,
     ).validateWith(
         Validator.requireNonBlank()
-    ).resolveByClarifying()
+    ).resolveWith(weights = weights)
 }
