@@ -11,9 +11,9 @@ fun generateQuestionFile(spec: IntakeSpec, field: FieldSpec): String {
     val isList = field.type.startsWith("List<")
 
     val isNullOrBlankParam = if (isList) {
-        ",\n            isNullOrBlank = { it.isNullOrEmpty() }"
+        ",\n                isNullOrBlank = { it.isNullOrEmpty() }"
     } else if (field.isNullOrBlank != null) {
-        ",\n            isNullOrBlank = ${field.isNullOrBlank}"
+        ",\n                isNullOrBlank = ${field.isNullOrBlank}"
     } else ""
 
     val defaultLiteral = if (isList) "emptyList()" else field.default
@@ -57,24 +57,27 @@ package ${e.pkg}.questions
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
 import ${e.pkg}.model.${builderName}
+import com.niloda.ActionWeights
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Field
 import com.niloda.Validator
 import com.niloda.ask.ask
+import com.niloda.ask.toField
 
 context(builder: GOAPPlannerBuilder<${builderName}>, processor: GoalOrientedProcessor<${builderName}>)
-fun $funcName() {
+fun $funcName(weights: ActionWeights? = null) {
     ask(
-        field = Field(
-            entityName = "${e.label}",
-            name = "${field.fieldLabel}",
-            getValue = { it.${field.name} },
-            setValue = { builder, value -> builder.copy(${field.name} = value) }$isNullOrBlankParam
-        ),
+        field =
+            toField(
+                property = ${builderName}::${field.name},
+                entityName = "${e.label}",
+                setValue = { builder: ${builderName}, value: ${field.type}? ->
+                    builder.copy(${field.name} = value)
+                }$isNullOrBlankParam
+            ),
         default = $defaultLiteral,
     ).validateWith(
         $validatorCode
-    ).resolveByClarifying()
+    ).resolveWith(weights = weights)
 }
 """.trimIndent() + "\n"
 }
