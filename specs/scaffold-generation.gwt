@@ -1,0 +1,65 @@
+Feature: Scaffold pipeline generates valid entity code
+
+  The scaffold pipeline takes a JSON spec and generates Kotlin source
+  files that compile and function correctly with validators, builders,
+  and field accessors.
+
+  Scenario: Scaffold generates a model with all fields
+    GIVEN a scaffold spec defines entity "Appointment" with fields patientName, doctorName, date, time, reason
+    WHEN the scaffold generates the model
+    THEN the model has 5 fields
+
+  Scenario: Generated builder starts empty
+    GIVEN the scaffold generated an Appointment entity
+    WHEN a new builder is created
+    THEN all builder fields are null
+
+  Scenario: Generated builder detects completeness
+    GIVEN the scaffold generated an Appointment entity
+    WHEN all builder fields are populated
+    THEN the builder reports complete
+
+  Scenario: Generated builder produces correct entity
+    GIVEN the scaffold generated an Appointment entity
+    WHEN the builder is populated with patientName "Alice", doctorName "Dr. Bob", date "2026-05-01", time "14:00", reason "Follow-up"
+    THEN the built entity has matching field values
+
+  Scenario: Generated requireNonBlank validator accepts valid input
+    GIVEN the scaffold generated a requireNonBlank validator for patientName
+    WHEN validated with "Alice"
+    THEN validation succeeds with "Alice"
+
+  Scenario: Generated requireNonBlank validator rejects blank input
+    GIVEN the scaffold generated a requireNonBlank validator for patientName
+    WHEN validated with ""
+    THEN validation fails for patientName
+
+  Scenario: Generated oneOf validator accepts valid input
+    GIVEN the scaffold generated a oneOf validator for time with values 9:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00
+    WHEN validated with "14:00"
+    THEN validation succeeds with "14:00"
+
+  Scenario: Generated oneOf validator rejects invalid input
+    GIVEN the scaffold generated a oneOf validator for time with values 9:00, 10:00, 11:00, 12:00, 13:00, 14:00, 15:00, 16:00
+    WHEN validated with "midnight"
+    THEN validation fails for time
+
+  Scenario: Generated matching validator accepts valid input
+    GIVEN the scaffold generated a matching validator for date
+    WHEN validated with "2026-05-01"
+    THEN validation succeeds with "2026-05-01"
+
+  Scenario: Generated matching validator rejects invalid input
+    GIVEN the scaffold generated a matching validator for date
+    WHEN validated with "next Tuesday"
+    THEN validation fails for date
+
+  Scenario: Generated field accessor reads and writes
+    GIVEN the scaffold generated an Appointment entity
+    WHEN a field accessor sets patientName to "Alice" on an empty builder
+    THEN the field accessor reads "Alice" from the updated builder
+
+  Scenario: Generated builder tracks unresolvable fields
+    GIVEN the scaffold generated an Appointment entity
+    WHEN a field is marked unresolvable
+    THEN the builder's unresolvable fields contain that field

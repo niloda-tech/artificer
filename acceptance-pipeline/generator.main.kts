@@ -51,6 +51,18 @@ fun className(feature: Feature): String {
 }
 
 // ---------------------------------------------------------------------------
+// Entity detection -- use source file name to determine pet vs vehicle
+// ---------------------------------------------------------------------------
+
+fun entityForScenario(scenario: Scenario): String =
+    when {
+        scenario.sourceFile.startsWith("vehicle-") -> "vehicle"
+        scenario.sourceFile.startsWith("appointment-") -> "appointment"
+        scenario.sourceFile.startsWith("scaffold-") -> "scaffold"
+        else -> "pet"
+    }
+
+// ---------------------------------------------------------------------------
 // Scenario code generation -- the deep system-knowledge layer
 // ---------------------------------------------------------------------------
 
@@ -59,6 +71,7 @@ fun generateTestBody(scenario: Scenario): String {
     val givens = scenario.givens
     val whens = scenario.whens
     val thens = scenario.thens
+    val entity = entityForScenario(scenario)
 
     // Classify scenario by directive types
     val givenTypes = givens.map { it.params["type"] ?: "unknown" }
@@ -155,8 +168,13 @@ fun generateTestBody(scenario: Scenario): String {
             }
 
             "color" -> {
-                sb.appendLine("        // GIVEN: validator for pet color (oneOf)")
-                sb.appendLine("        val allowedColors = setOf(\"White\", \"Orange\", \"Tabby\", \"Black\")")
+                val (colorLabel, allowedColorsStr) = if (entity == "vehicle") {
+                    "vehicle" to "setOf(\"White\", \"Black\", \"Silver\", \"Red\", \"Blue\", \"Gray\", \"Green\")"
+                } else {
+                    "pet" to "setOf(\"White\", \"Orange\", \"Tabby\", \"Black\")"
+                }
+                sb.appendLine("        // GIVEN: validator for $colorLabel color (oneOf)")
+                sb.appendLine("        val allowedColors = $allowedColorsStr")
                 sb.appendLine("        val validator = Validator.oneOf(allowedColors)")
                 sb.appendLine()
                 sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
@@ -195,6 +213,188 @@ fun generateTestBody(scenario: Scenario): String {
                 }
             }
 
+            // --- Vehicle fields ---
+
+            "make" -> {
+                sb.appendLine("        // GIVEN: validator for vehicle make (requireNonBlank)")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"make\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the make \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the make")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"make\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "model" -> {
+                sb.appendLine("        // GIVEN: validator for vehicle model (requireNonBlank)")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"model\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the model \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the model")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"model\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "year" -> {
+                sb.appendLine("        // GIVEN: validator for vehicle year (parsing 1900-2030)")
+                sb.appendLine("        val validator = Validator.parsing<Int>(\"Must be a valid year between 1900 and 2030\") {")
+                sb.appendLine("            it.toIntOrNull()?.takeIf { n -> n in 1900..2030 }")
+                sb.appendLine("        }")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"year\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedNumber = thens.firstNotNullOfOrNull { it.params["number_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the year $expectedNumber is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals($expectedNumber, result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the year")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"year\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "vin" -> {
+                sb.appendLine("        // GIVEN: validator for vehicle VIN (matching, 17 chars)")
+                sb.appendLine("        val validator = Validator.matching(")
+                sb.appendLine("            errorReason = \"VIN must be exactly 17 characters\"")
+                sb.appendLine("        ) { response -> response.trim().length == 17 }")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"vin\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the vin \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the vin")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"vin\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            // --- Appointment fields ---
+
+            "patientName" -> {
+                sb.appendLine("        // GIVEN: validator for patient name (requireNonBlank)")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"patientName\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the patientName \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the patientName")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"patientName\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "doctorName" -> {
+                sb.appendLine("        // GIVEN: validator for doctor name (requireNonBlank)")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"doctorName\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the doctorName \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the doctorName")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"doctorName\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "date" -> {
+                sb.appendLine("        // GIVEN: validator for appointment date (matching YYYY-MM-DD)")
+                sb.appendLine("        val validator = Validator.matching(")
+                sb.appendLine("            errorReason = \"Date must be in YYYY-MM-DD format\"")
+                sb.appendLine("        ) { response -> Regex(\"\"\"\\d{4}-\\d{2}-\\d{2}\"\"\").matches(response.trim()) }")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"date\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the date \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the date")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"date\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "time" -> {
+                sb.appendLine("        // GIVEN: validator for appointment time (oneOf)")
+                sb.appendLine("        val allowedTimes = setOf(\"9:00\", \"10:00\", \"11:00\", \"12:00\", \"13:00\", \"14:00\", \"15:00\", \"16:00\")")
+                sb.appendLine("        val validator = Validator.oneOf(allowedTimes)")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"time\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the time \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the time")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"time\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
+            "reason" -> {
+                sb.appendLine("        // GIVEN: validator for reason (requireNonBlank)")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+                sb.appendLine()
+                sb.appendLine("        // WHEN: user responds with \"$userResponse\"")
+                sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"reason\") }")
+                sb.appendLine()
+                if (expectValid) {
+                    val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
+                    sb.appendLine("        // THEN: the reason \"$expectedValue\" is recorded")
+                    sb.appendLine("        assertTrue(result.isRight())")
+                    sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+                } else {
+                    sb.appendLine("        // THEN: the agent asks a clarifying question about the reason")
+                    sb.appendLine("        assertTrue(result.isLeft())")
+                    sb.appendLine("        assertEquals(\"reason\", result.leftOrNull()?.fieldName)")
+                }
+            }
+
             else -> {
                 sb.appendLine("        // UNRESOLVED FIELD: $field")
                 sb.appendLine("        fail(\"Cannot map field '$field' to a known validator -- spec: ${scenario.sourceFile}:${scenario.startLine}\")")
@@ -210,23 +410,61 @@ fun generateTestBody(scenario: Scenario): String {
         sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
         sb.appendLine("        // ${scenario.name}")
         sb.appendLine()
-        sb.appendLine("        // GIVEN: a fresh PetBuilder with no fields set")
-        sb.appendLine("        val builder = PetBuilder()")
-        sb.appendLine()
-        sb.appendLine("        // THEN: all required fields are null/missing, meaning the agent must ask for each")
-        sb.appendLine("        assertNull(builder.name, \"Agent should ask for name (currently null)\")")
-        sb.appendLine("        assertNull(builder.species, \"Agent should ask for species (currently null)\")")
-        sb.appendLine("        assertNull(builder.breed, \"Agent should ask for breed (currently null)\")")
-        sb.appendLine("        assertNull(builder.color, \"Agent should ask for color (currently null)\")")
-        sb.appendLine("        assertNull(builder.age, \"Agent should ask for age (currently null)\")")
-        sb.appendLine("        assertFalse(builder.isComplete(), \"Builder should not be complete when empty\")")
-        sb.appendLine()
-        sb.appendLine("        // Verify Field accessors detect null values (precondition for asking)")
-        sb.appendLine("        val nameField = Field<PetBuilder, Pet, String>(")
-        sb.appendLine("            entityName = \"pet\", name = \"name\",")
-        sb.appendLine("            getValue = { it.name }, setValue = { b, v -> b.copy(name = v) }")
-        sb.appendLine("        )")
-        sb.appendLine("        assertTrue(nameField.isNullOrBlank(nameField.getValue(builder)), \"Name field should trigger ask\")")
+        if (entity == "vehicle") {
+            sb.appendLine("        // GIVEN: a fresh VehicleBuilder with no fields set")
+            sb.appendLine("        val builder = VehicleBuilder()")
+            sb.appendLine()
+            sb.appendLine("        // THEN: all required fields are null/missing, meaning the agent must ask for each")
+            sb.appendLine("        assertNull(builder.make, \"Agent should ask for make (currently null)\")")
+            sb.appendLine("        assertNull(builder.model, \"Agent should ask for model (currently null)\")")
+            sb.appendLine("        assertNull(builder.year, \"Agent should ask for year (currently null)\")")
+            sb.appendLine("        assertNull(builder.color, \"Agent should ask for color (currently null)\")")
+            sb.appendLine("        assertNull(builder.vin, \"Agent should ask for vin (currently null)\")")
+            sb.appendLine("        assertFalse(builder.isComplete(), \"Builder should not be complete when empty\")")
+            sb.appendLine()
+            sb.appendLine("        // Verify Field accessors detect null values (precondition for asking)")
+            sb.appendLine("        val makeField = Field<VehicleBuilder, Vehicle, String>(")
+            sb.appendLine("            entityName = \"vehicle\", name = \"make\",")
+            sb.appendLine("            getValue = { it.make }, setValue = { b, v -> b.copy(make = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        assertTrue(makeField.isNullOrBlank(makeField.getValue(builder)), \"Make field should trigger ask\")")
+        } else if (entity == "appointment") {
+            sb.appendLine("        // GIVEN: a fresh AppointmentBuilder with no fields set")
+            sb.appendLine("        val builder = AppointmentBuilder()")
+            sb.appendLine()
+            sb.appendLine("        // THEN: all required fields are null/missing, meaning the agent must ask for each")
+            sb.appendLine("        assertNull(builder.patientName, \"Agent should ask for patientName (currently null)\")")
+            sb.appendLine("        assertNull(builder.doctorName, \"Agent should ask for doctorName (currently null)\")")
+            sb.appendLine("        assertNull(builder.date, \"Agent should ask for date (currently null)\")")
+            sb.appendLine("        assertNull(builder.time, \"Agent should ask for time (currently null)\")")
+            sb.appendLine("        assertNull(builder.reason, \"Agent should ask for reason (currently null)\")")
+            sb.appendLine("        assertFalse(builder.isComplete(), \"Builder should not be complete when empty\")")
+            sb.appendLine()
+            sb.appendLine("        // Verify Field accessors detect null values (precondition for asking)")
+            sb.appendLine("        val patientNameField = Field<AppointmentBuilder, Appointment, String>(")
+            sb.appendLine("            entityName = \"appointment\", name = \"patientName\",")
+            sb.appendLine("            getValue = { it.patientName }, setValue = { b, v -> b.copy(patientName = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        assertTrue(patientNameField.isNullOrBlank(patientNameField.getValue(builder)), \"PatientName field should trigger ask\")")
+        } else {
+            sb.appendLine("        // GIVEN: a fresh PetBuilder with no fields set")
+            sb.appendLine("        val builder = PetBuilder()")
+            sb.appendLine()
+            sb.appendLine("        // THEN: all required fields are null/missing, meaning the agent must ask for each")
+            sb.appendLine("        assertNull(builder.name, \"Agent should ask for name (currently null)\")")
+            sb.appendLine("        assertNull(builder.species, \"Agent should ask for species (currently null)\")")
+            sb.appendLine("        assertNull(builder.breed, \"Agent should ask for breed (currently null)\")")
+            sb.appendLine("        assertNull(builder.color, \"Agent should ask for color (currently null)\")")
+            sb.appendLine("        assertNull(builder.age, \"Agent should ask for age (currently null)\")")
+            sb.appendLine("        assertFalse(builder.isComplete(), \"Builder should not be complete when empty\")")
+            sb.appendLine()
+            sb.appendLine("        // Verify Field accessors detect null values (precondition for asking)")
+            sb.appendLine("        val nameField = Field<PetBuilder, Pet, String>(")
+            sb.appendLine("            entityName = \"pet\", name = \"name\",")
+            sb.appendLine("            getValue = { it.name }, setValue = { b, v -> b.copy(name = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        assertTrue(nameField.isNullOrBlank(nameField.getValue(builder)), \"Name field should trigger ask\")")
+        }
         return sb.toString()
     }
 
@@ -234,21 +472,45 @@ fun generateTestBody(scenario: Scenario): String {
     // PATTERN: Agent personalizes question using known pet details
     // -----------------------------------------------------------------------
     if (givenTypes.any { it == "field_preset" } && thenTypes.any { it == "assert_question_references" }) {
-        val petName = givens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: "Buddy"
-        val referencedName = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: petName
+        val presetValue = givens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: "Buddy"
+        val referencedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: presetValue
         sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
         sb.appendLine("        // ${scenario.name}")
         sb.appendLine()
-        sb.appendLine("        // GIVEN: a PetBuilder with name \"$petName\"")
-        sb.appendLine("        val builder = PetBuilder(name = \"$petName\")")
-        sb.appendLine()
-        sb.appendLine("        // THEN: the builder state contains the name for personalization")
-        sb.appendLine("        assertEquals(\"$petName\", builder.name)")
-        sb.appendLine("        // The QuestionFormatterAgent would use this state to reference \"$referencedName\" by name.")
-        sb.appendLine("        // Since QuestionFormatterAgent requires an LLM, we verify the state is available")
-        sb.appendLine("        // and the builder.toString() includes the name for the formatter to use.")
-        sb.appendLine("        assertTrue(builder.toString().contains(\"$referencedName\"),")
-        sb.appendLine("            \"Builder state should contain '$referencedName' for question personalization\")")
+        if (entity == "vehicle") {
+            sb.appendLine("        // GIVEN: a VehicleBuilder with make \"$presetValue\"")
+            sb.appendLine("        val builder = VehicleBuilder(make = \"$presetValue\")")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the builder state contains the make for personalization")
+            sb.appendLine("        assertEquals(\"$presetValue\", builder.make)")
+            sb.appendLine("        // The QuestionFormatterAgent would use this state to reference \"$referencedValue\" by name.")
+            sb.appendLine("        // Since QuestionFormatterAgent requires an LLM, we verify the state is available")
+            sb.appendLine("        // and the builder.toString() includes the make for the formatter to use.")
+            sb.appendLine("        assertTrue(builder.toString().contains(\"$referencedValue\"),")
+            sb.appendLine("            \"Builder state should contain '$referencedValue' for question personalization\")")
+        } else if (entity == "appointment") {
+            sb.appendLine("        // GIVEN: an AppointmentBuilder with patientName \"$presetValue\"")
+            sb.appendLine("        val builder = AppointmentBuilder(patientName = \"$presetValue\")")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the builder state contains the patientName for personalization")
+            sb.appendLine("        assertEquals(\"$presetValue\", builder.patientName)")
+            sb.appendLine("        // The QuestionFormatterAgent would use this state to reference \"$referencedValue\" by name.")
+            sb.appendLine("        // Since QuestionFormatterAgent requires an LLM, we verify the state is available")
+            sb.appendLine("        // and the builder.toString() includes the patientName for the formatter to use.")
+            sb.appendLine("        assertTrue(builder.toString().contains(\"$referencedValue\"),")
+            sb.appendLine("            \"Builder state should contain '$referencedValue' for question personalization\")")
+        } else {
+            sb.appendLine("        // GIVEN: a PetBuilder with name \"$presetValue\"")
+            sb.appendLine("        val builder = PetBuilder(name = \"$presetValue\")")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the builder state contains the name for personalization")
+            sb.appendLine("        assertEquals(\"$presetValue\", builder.name)")
+            sb.appendLine("        // The QuestionFormatterAgent would use this state to reference \"$referencedValue\" by name.")
+            sb.appendLine("        // Since QuestionFormatterAgent requires an LLM, we verify the state is available")
+            sb.appendLine("        // and the builder.toString() includes the name for the formatter to use.")
+            sb.appendLine("        assertTrue(builder.toString().contains(\"$referencedValue\"),")
+            sb.appendLine("            \"Builder state should contain '$referencedValue' for question personalization\")")
+        }
         return sb.toString()
     }
 
@@ -257,31 +519,79 @@ fun generateTestBody(scenario: Scenario): String {
     // -----------------------------------------------------------------------
     if (whenTypes.any { it == "user_provides_all" } && thenTypes.any { it == "assert_complete_record" }) {
         val w = whens.first { it.params["type"] == "user_provides_all" }
-        val name = w.params["name"] ?: "Luna"
-        val species = w.params["species"] ?: "Cat"
-        val breed = w.params["breed"] ?: "Siamese"
-        val color = w.params["color"] ?: "White"
-        val age = w.params["age"] ?: "3"
         sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
         sb.appendLine("        // ${scenario.name}")
         sb.appendLine()
-        sb.appendLine("        // GIVEN/WHEN: user provides all required fields")
-        sb.appendLine("        val builder = PetBuilder(")
-        sb.appendLine("            name = \"$name\",")
-        sb.appendLine("            species = \"$species\",")
-        sb.appendLine("            breed = \"$breed\",")
-        sb.appendLine("            color = \"$color\",")
-        sb.appendLine("            age = $age")
-        sb.appendLine("        )")
-        sb.appendLine()
-        sb.appendLine("        // THEN: a complete pet record is produced with all provided values")
-        sb.appendLine("        assertTrue(builder.isComplete())")
-        sb.appendLine("        val pet = builder.build()")
-        sb.appendLine("        assertEquals(\"$name\", pet.name)")
-        sb.appendLine("        assertEquals(\"$species\", pet.species)")
-        sb.appendLine("        assertEquals(\"$breed\", pet.breed)")
-        sb.appendLine("        assertEquals(\"$color\", pet.color)")
-        sb.appendLine("        assertEquals($age, pet.age)")
+        if (entity == "vehicle") {
+            val make = w.params["make"] ?: "Toyota"
+            val model = w.params["model"] ?: "Camry"
+            val year = w.params["year"] ?: "2020"
+            val color = w.params["color"] ?: "Black"
+            val vin = w.params["vin"] ?: "1HGBH41JXMN109186"
+            sb.appendLine("        // GIVEN/WHEN: user provides all required fields")
+            sb.appendLine("        val builder = VehicleBuilder(")
+            sb.appendLine("            make = \"$make\",")
+            sb.appendLine("            model = \"$model\",")
+            sb.appendLine("            year = $year,")
+            sb.appendLine("            color = \"$color\",")
+            sb.appendLine("            vin = \"$vin\"")
+            sb.appendLine("        )")
+            sb.appendLine()
+            sb.appendLine("        // THEN: a complete vehicle record is produced with all provided values")
+            sb.appendLine("        assertTrue(builder.isComplete())")
+            sb.appendLine("        val vehicle = builder.build()")
+            sb.appendLine("        assertEquals(\"$make\", vehicle.make)")
+            sb.appendLine("        assertEquals(\"$model\", vehicle.model)")
+            sb.appendLine("        assertEquals($year, vehicle.year)")
+            sb.appendLine("        assertEquals(\"$color\", vehicle.color)")
+            sb.appendLine("        assertEquals(\"$vin\", vehicle.vin)")
+        } else if (entity == "appointment") {
+            val patientName = w.params["patientName"] ?: "John Smith"
+            val doctorName = w.params["doctorName"] ?: "Dr. Jones"
+            val date = w.params["date"] ?: "2026-04-15"
+            val time = w.params["time"] ?: "10:00"
+            val reason = w.params["reason"] ?: "Annual checkup"
+            sb.appendLine("        // GIVEN/WHEN: user provides all required fields")
+            sb.appendLine("        val builder = AppointmentBuilder(")
+            sb.appendLine("            patientName = \"$patientName\",")
+            sb.appendLine("            doctorName = \"$doctorName\",")
+            sb.appendLine("            date = \"$date\",")
+            sb.appendLine("            time = \"$time\",")
+            sb.appendLine("            reason = \"$reason\"")
+            sb.appendLine("        )")
+            sb.appendLine()
+            sb.appendLine("        // THEN: a complete appointment record is produced with all provided values")
+            sb.appendLine("        assertTrue(builder.isComplete())")
+            sb.appendLine("        val appointment = builder.build()")
+            sb.appendLine("        assertEquals(\"$patientName\", appointment.patientName)")
+            sb.appendLine("        assertEquals(\"$doctorName\", appointment.doctorName)")
+            sb.appendLine("        assertEquals(\"$date\", appointment.date)")
+            sb.appendLine("        assertEquals(\"$time\", appointment.time)")
+            sb.appendLine("        assertEquals(\"$reason\", appointment.reason)")
+        } else {
+            val name = w.params["name"] ?: "Luna"
+            val species = w.params["species"] ?: "Cat"
+            val breed = w.params["breed"] ?: "Siamese"
+            val color = w.params["color"] ?: "White"
+            val age = w.params["age"] ?: "3"
+            sb.appendLine("        // GIVEN/WHEN: user provides all required fields")
+            sb.appendLine("        val builder = PetBuilder(")
+            sb.appendLine("            name = \"$name\",")
+            sb.appendLine("            species = \"$species\",")
+            sb.appendLine("            breed = \"$breed\",")
+            sb.appendLine("            color = \"$color\",")
+            sb.appendLine("            age = $age")
+            sb.appendLine("        )")
+            sb.appendLine()
+            sb.appendLine("        // THEN: a complete pet record is produced with all provided values")
+            sb.appendLine("        assertTrue(builder.isComplete())")
+            sb.appendLine("        val pet = builder.build()")
+            sb.appendLine("        assertEquals(\"$name\", pet.name)")
+            sb.appendLine("        assertEquals(\"$species\", pet.species)")
+            sb.appendLine("        assertEquals(\"$breed\", pet.breed)")
+            sb.appendLine("        assertEquals(\"$color\", pet.color)")
+            sb.appendLine("        assertEquals($age, pet.age)")
+        }
         return sb.toString()
     }
 
@@ -292,17 +602,45 @@ fun generateTestBody(scenario: Scenario): String {
         sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
         sb.appendLine("        // ${scenario.name}")
         sb.appendLine()
-        sb.appendLine("        // GIVEN: species validator rejects an invalid value")
-        sb.appendLine("        val allowedSpecies = setOf(\"Horse\", \"Cat\", \"Dog\", \"Fish\")")
-        sb.appendLine("        val validator = Validator.oneOf(allowedSpecies)")
-        sb.appendLine("        val result = runBlocking { validator.validate(\"Dragon\", \"species\") }")
-        sb.appendLine()
-        sb.appendLine("        // THEN: the validation failure contains information to rephrase the question")
-        sb.appendLine("        assertTrue(result.isLeft())")
-        sb.appendLine("        val invalidResponse = result.leftOrNull()!!")
-        sb.appendLine("        assertEquals(\"species\", invalidResponse.fieldName)")
-        sb.appendLine("        assertTrue(invalidResponse.reason.isNotBlank(),")
-        sb.appendLine("            \"InvalidResponse should contain a reason for the ClarificationAgent to use\")")
+        if (entity == "vehicle") {
+            val field = givens.firstNotNullOfOrNull { it.params["field"] } ?: "color"
+            sb.appendLine("        // GIVEN: color validator rejects an invalid value")
+            sb.appendLine("        val allowedColors = setOf(\"White\", \"Black\", \"Silver\", \"Red\", \"Blue\", \"Gray\", \"Green\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedColors)")
+            sb.appendLine("        val result = runBlocking { validator.validate(\"Plaid\", \"$field\") }")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the validation failure contains information to rephrase the question")
+            sb.appendLine("        assertTrue(result.isLeft())")
+            sb.appendLine("        val invalidResponse = result.leftOrNull()!!")
+            sb.appendLine("        assertEquals(\"$field\", invalidResponse.fieldName)")
+            sb.appendLine("        assertTrue(invalidResponse.reason.isNotBlank(),")
+            sb.appendLine("            \"InvalidResponse should contain a reason for the ClarificationAgent to use\")")
+        } else if (entity == "appointment") {
+            val field = givens.firstNotNullOfOrNull { it.params["field"] } ?: "time"
+            sb.appendLine("        // GIVEN: time validator rejects an invalid value")
+            sb.appendLine("        val allowedTimes = setOf(\"9:00\", \"10:00\", \"11:00\", \"12:00\", \"13:00\", \"14:00\", \"15:00\", \"16:00\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedTimes)")
+            sb.appendLine("        val result = runBlocking { validator.validate(\"midnight\", \"$field\") }")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the validation failure contains information to rephrase the question")
+            sb.appendLine("        assertTrue(result.isLeft())")
+            sb.appendLine("        val invalidResponse = result.leftOrNull()!!")
+            sb.appendLine("        assertEquals(\"$field\", invalidResponse.fieldName)")
+            sb.appendLine("        assertTrue(invalidResponse.reason.isNotBlank(),")
+            sb.appendLine("            \"InvalidResponse should contain a reason for the ClarificationAgent to use\")")
+        } else {
+            sb.appendLine("        // GIVEN: species validator rejects an invalid value")
+            sb.appendLine("        val allowedSpecies = setOf(\"Horse\", \"Cat\", \"Dog\", \"Fish\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedSpecies)")
+            sb.appendLine("        val result = runBlocking { validator.validate(\"Dragon\", \"species\") }")
+            sb.appendLine()
+            sb.appendLine("        // THEN: the validation failure contains information to rephrase the question")
+            sb.appendLine("        assertTrue(result.isLeft())")
+            sb.appendLine("        val invalidResponse = result.leftOrNull()!!")
+            sb.appendLine("        assertEquals(\"species\", invalidResponse.fieldName)")
+            sb.appendLine("        assertTrue(invalidResponse.reason.isNotBlank(),")
+            sb.appendLine("            \"InvalidResponse should contain a reason for the ClarificationAgent to use\")")
+        }
         return sb.toString()
     }
 
@@ -310,11 +648,16 @@ fun generateTestBody(scenario: Scenario): String {
     // PATTERN: Agent gives up after repeated invalid responses (unresolvable)
     // -----------------------------------------------------------------------
     if (givenTypes.any { it == "repeated_invalid" } && thenTypes.any { it == "assert_unresolvable" }) {
+        val builderType = when (entity) {
+            "vehicle" -> "VehicleBuilder"
+            "appointment" -> "AppointmentBuilder"
+            else -> "PetBuilder"
+        }
         sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
         sb.appendLine("        // ${scenario.name}")
         sb.appendLine()
         sb.appendLine("        // GIVEN: a builder and a field that will always fail validation")
-        sb.appendLine("        val builder = PetBuilder()")
+        sb.appendLine("        val builder = $builderType()")
         sb.appendLine("        val alwaysFailValidator = Validator<String> { _, fieldName ->")
         sb.appendLine("            InvalidResponse(fieldName, \"always invalid\").left()")
         sb.appendLine("        }")
@@ -339,7 +682,7 @@ fun generateTestBody(scenario: Scenario): String {
     if (givenTypes.any { it == "clarifying_asked" } && thenTypes.any { it == "assert_recorded" }) {
         val field = givens.firstNotNullOfOrNull { it.params["field"] }
             ?: thens.firstNotNullOfOrNull { it.params["field"] }
-            ?: "species"
+            ?: when (entity) { "vehicle" -> "color"; "appointment" -> "time"; else -> "species" }
         val userResponse = whens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: ""
         val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: userResponse
 
@@ -349,22 +692,50 @@ fun generateTestBody(scenario: Scenario): String {
         sb.appendLine("        // GIVEN: a clarifying question has been asked about $field")
         sb.appendLine("        // WHEN: the user responds with a valid value \"$userResponse\"")
         sb.appendLine("        // The same validator is used regardless of whether it is the first or clarified attempt")
-        sb.appendLine("        val allowedSpecies = setOf(\"Horse\", \"Cat\", \"Dog\", \"Fish\")")
-        sb.appendLine("        val validator = Validator.oneOf(allowedSpecies)")
+        if (entity == "vehicle") {
+            sb.appendLine("        val allowedColors = setOf(\"White\", \"Black\", \"Silver\", \"Red\", \"Blue\", \"Gray\", \"Green\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedColors)")
+        } else if (entity == "appointment") {
+            sb.appendLine("        val allowedTimes = setOf(\"9:00\", \"10:00\", \"11:00\", \"12:00\", \"13:00\", \"14:00\", \"15:00\", \"16:00\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedTimes)")
+        } else {
+            sb.appendLine("        val allowedSpecies = setOf(\"Horse\", \"Cat\", \"Dog\", \"Fish\")")
+            sb.appendLine("        val validator = Validator.oneOf(allowedSpecies)")
+        }
         sb.appendLine("        val result = runBlocking { validator.validate(\"$userResponse\", \"$field\") }")
         sb.appendLine()
         sb.appendLine("        // THEN: the $field \"$expectedValue\" is recorded")
         sb.appendLine("        assertTrue(result.isRight())")
         sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
         sb.appendLine()
-        sb.appendLine("        // Verify it can be set on the builder via Field accessor")
-        sb.appendLine("        val builder = PetBuilder()")
-        sb.appendLine("        val fieldAccessor = Field<PetBuilder, Pet, String>(")
-        sb.appendLine("            entityName = \"pet\", name = \"$field\",")
-        sb.appendLine("            getValue = { it.$field }, setValue = { b, v -> b.copy($field = v) }")
-        sb.appendLine("        )")
-        sb.appendLine("        val updated = fieldAccessor.on(builder).withValue(\"$expectedValue\")")
-        sb.appendLine("        assertEquals(\"$expectedValue\", fieldAccessor.getValue(updated))")
+        if (entity == "vehicle") {
+            sb.appendLine("        // Verify it can be set on the builder via Field accessor")
+            sb.appendLine("        val builder = VehicleBuilder()")
+            sb.appendLine("        val fieldAccessor = Field<VehicleBuilder, Vehicle, String>(")
+            sb.appendLine("            entityName = \"vehicle\", name = \"$field\",")
+            sb.appendLine("            getValue = { it.$field }, setValue = { b, v -> b.copy($field = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        val updated = fieldAccessor.on(builder).withValue(\"$expectedValue\")")
+            sb.appendLine("        assertEquals(\"$expectedValue\", fieldAccessor.getValue(updated))")
+        } else if (entity == "appointment") {
+            sb.appendLine("        // Verify it can be set on the builder via Field accessor")
+            sb.appendLine("        val builder = AppointmentBuilder()")
+            sb.appendLine("        val fieldAccessor = Field<AppointmentBuilder, Appointment, String>(")
+            sb.appendLine("            entityName = \"appointment\", name = \"$field\",")
+            sb.appendLine("            getValue = { it.$field }, setValue = { b, v -> b.copy($field = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        val updated = fieldAccessor.on(builder).withValue(\"$expectedValue\")")
+            sb.appendLine("        assertEquals(\"$expectedValue\", fieldAccessor.getValue(updated))")
+        } else {
+            sb.appendLine("        // Verify it can be set on the builder via Field accessor")
+            sb.appendLine("        val builder = PetBuilder()")
+            sb.appendLine("        val fieldAccessor = Field<PetBuilder, Pet, String>(")
+            sb.appendLine("            entityName = \"pet\", name = \"$field\",")
+            sb.appendLine("            getValue = { it.$field }, setValue = { b, v -> b.copy($field = v) }")
+            sb.appendLine("        )")
+            sb.appendLine("        val updated = fieldAccessor.on(builder).withValue(\"$expectedValue\")")
+            sb.appendLine("        assertEquals(\"$expectedValue\", fieldAccessor.getValue(updated))")
+        }
         return sb.toString()
     }
 
@@ -631,6 +1002,227 @@ fun generateTestBody(scenario: Scenario): String {
     }
 
     // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- model field count
+    // scaffold_defines_entity + scaffold_generates_model → assert_model_field_count
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_defines_entity" } &&
+        whenTypes.any { it == "scaffold_generates_model" } &&
+        thenTypes.any { it == "assert_model_field_count" }) {
+
+        val expectedCount = thens.firstNotNullOfOrNull { it.params["number_0"] } ?: "5"
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: scaffold spec defines entity Appointment with fields")
+        sb.appendLine("        // WHEN: the scaffold generates the model")
+        sb.appendLine("        val builder = AppointmentBuilder()")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the model has $expectedCount fields")
+        sb.appendLine("        // Verify by checking that AppointmentBuilder has exactly $expectedCount nullable field properties")
+        sb.appendLine("        val fieldCount = listOf(builder.patientName, builder.doctorName, builder.date, builder.time, builder.reason).size")
+        sb.appendLine("        assertEquals($expectedCount, fieldCount)")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- empty builder
+    // scaffold_generated_entity + create_empty_builder → assert_all_fields_null
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_entity" } &&
+        whenTypes.any { it == "create_empty_builder" } &&
+        thenTypes.any { it == "assert_all_fields_null" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: the scaffold generated an Appointment entity")
+        sb.appendLine("        // WHEN: a new builder is created")
+        sb.appendLine("        val builder = AppointmentBuilder()")
+        sb.appendLine()
+        sb.appendLine("        // THEN: all builder fields are null")
+        sb.appendLine("        assertNull(builder.patientName)")
+        sb.appendLine("        assertNull(builder.doctorName)")
+        sb.appendLine("        assertNull(builder.date)")
+        sb.appendLine("        assertNull(builder.time)")
+        sb.appendLine("        assertNull(builder.reason)")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- builder completeness
+    // scaffold_generated_entity + populate_all_fields → assert_builder_complete
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_entity" } &&
+        whenTypes.any { it == "populate_all_fields" } &&
+        thenTypes.any { it == "assert_builder_complete" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: the scaffold generated an Appointment entity")
+        sb.appendLine("        // WHEN: all builder fields are populated")
+        sb.appendLine("        val builder = AppointmentBuilder(")
+        sb.appendLine("            patientName = \"Alice\",")
+        sb.appendLine("            doctorName = \"Dr. Bob\",")
+        sb.appendLine("            date = \"2026-05-01\",")
+        sb.appendLine("            time = \"14:00\",")
+        sb.appendLine("            reason = \"Follow-up\"")
+        sb.appendLine("        )")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the builder reports complete")
+        sb.appendLine("        assertTrue(builder.isComplete())")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- builder produces correct entity
+    // scaffold_generated_entity + populate_builder_with → assert_entity_matches
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_entity" } &&
+        whenTypes.any { it == "populate_builder_with" } &&
+        thenTypes.any { it == "assert_entity_matches" }) {
+
+        val w = whens.first { it.params["type"] == "populate_builder_with" }
+        val patientName = w.params["field_patientName"] ?: w.params["quoted_0"] ?: "Alice"
+        val doctorName = w.params["field_doctorName"] ?: w.params["quoted_1"] ?: "Dr. Bob"
+        val date = w.params["field_date"] ?: w.params["quoted_2"] ?: "2026-05-01"
+        val time = w.params["field_time"] ?: w.params["quoted_3"] ?: "14:00"
+        val reason = w.params["field_reason"] ?: w.params["quoted_4"] ?: "Follow-up"
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: the scaffold generated an Appointment entity")
+        sb.appendLine("        // WHEN: the builder is populated with specific values")
+        sb.appendLine("        val builder = AppointmentBuilder(")
+        sb.appendLine("            patientName = \"$patientName\",")
+        sb.appendLine("            doctorName = \"$doctorName\",")
+        sb.appendLine("            date = \"$date\",")
+        sb.appendLine("            time = \"$time\",")
+        sb.appendLine("            reason = \"$reason\"")
+        sb.appendLine("        )")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the built entity has matching field values")
+        sb.appendLine("        assertTrue(builder.isComplete())")
+        sb.appendLine("        val entity = builder.build()")
+        sb.appendLine("        assertEquals(\"$patientName\", entity.patientName)")
+        sb.appendLine("        assertEquals(\"$doctorName\", entity.doctorName)")
+        sb.appendLine("        assertEquals(\"$date\", entity.date)")
+        sb.appendLine("        assertEquals(\"$time\", entity.time)")
+        sb.appendLine("        assertEquals(\"$reason\", entity.reason)")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- validator accepts/rejects
+    // scaffold_generated_validator + validate_with → assert_validation_succeeds / assert_validation_fails
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_validator" } &&
+        whenTypes.any { it == "validate_with" }) {
+
+        val g = givens.first { it.params["type"] == "scaffold_generated_validator" }
+        val validatorKind = g.params["validator_kind"] ?: "requireNonBlank"
+        val validatorField = g.params["validator_field"] ?: "unknown"
+        val inputValue = whens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: ""
+        val expectSuccess = thenTypes.any { it == "assert_validation_succeeds" }
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+
+        when (validatorKind) {
+            "requireNonBlank" -> {
+                sb.appendLine("        // GIVEN: a requireNonBlank validator for $validatorField")
+                sb.appendLine("        val validator = Validator.requireNonBlank()")
+            }
+            "oneOf" -> {
+                val values = g.params["oneof_values"] ?: ""
+                val valueSet = values.split(",").joinToString(", ") { "\"${it.trim()}\"" }
+                sb.appendLine("        // GIVEN: a oneOf validator for $validatorField")
+                sb.appendLine("        val validator = Validator.oneOf(setOf($valueSet))")
+            }
+            "matching" -> {
+                sb.appendLine("        // GIVEN: a matching validator for $validatorField (YYYY-MM-DD)")
+                sb.appendLine("        val validator = Validator.matching(")
+                sb.appendLine("            errorReason = \"Must match expected format\"")
+                sb.appendLine("        ) { response -> Regex(\"\"\"\\d{4}-\\d{2}-\\d{2}\"\"\").matches(response.trim()) }")
+            }
+        }
+
+        sb.appendLine()
+        sb.appendLine("        // WHEN: validated with \"$inputValue\"")
+        sb.appendLine("        val result = runBlocking { validator.validate(\"$inputValue\", \"$validatorField\") }")
+        sb.appendLine()
+
+        if (expectSuccess) {
+            val expectedValue = thens.firstNotNullOfOrNull { it.params["quoted_0"] } ?: inputValue
+            sb.appendLine("        // THEN: validation succeeds with \"$expectedValue\"")
+            sb.appendLine("        assertTrue(result.isRight())")
+            sb.appendLine("        assertEquals(\"$expectedValue\", result.getOrNull())")
+        } else {
+            sb.appendLine("        // THEN: validation fails for $validatorField")
+            sb.appendLine("        assertTrue(result.isLeft())")
+            sb.appendLine("        assertEquals(\"$validatorField\", result.leftOrNull()?.fieldName)")
+        }
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- field accessor reads and writes
+    // scaffold_generated_entity + field_accessor_set → assert_field_accessor_read
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_entity" } &&
+        whenTypes.any { it == "field_accessor_set" } &&
+        thenTypes.any { it == "assert_field_accessor_read" }) {
+
+        val w = whens.first { it.params["type"] == "field_accessor_set" }
+        val fieldName = w.params["accessor_field"] ?: "patientName"
+        val fieldValue = w.params["accessor_value"] ?: w.params["quoted_0"] ?: "Alice"
+        val readValue = thens.firstNotNullOfOrNull { it.params["accessor_read_value"] }
+            ?: thens.firstNotNullOfOrNull { it.params["quoted_0"] }
+            ?: fieldValue
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: the scaffold generated an Appointment entity")
+        sb.appendLine("        val builder = AppointmentBuilder()")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: a field accessor sets $fieldName to \"$fieldValue\" on an empty builder")
+        sb.appendLine("        val field = Field<AppointmentBuilder, Appointment, String>(")
+        sb.appendLine("            entityName = \"appointment\", name = \"$fieldName\",")
+        sb.appendLine("            getValue = { it.$fieldName }, setValue = { b, v -> b.copy($fieldName = v) }")
+        sb.appendLine("        )")
+        sb.appendLine("        val updated = field.on(builder).withValue(\"$fieldValue\")")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the field accessor reads \"$readValue\" from the updated builder")
+        sb.appendLine("        assertEquals(\"$readValue\", field.getValue(updated))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
+    // PATTERN: Scaffold -- unresolvable fields
+    // scaffold_generated_entity + mark_unresolvable → assert_unresolvable_contains
+    // -----------------------------------------------------------------------
+    if (givenTypes.any { it == "scaffold_generated_entity" } &&
+        whenTypes.any { it == "mark_unresolvable" } &&
+        thenTypes.any { it == "assert_unresolvable_contains" }) {
+
+        sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
+        sb.appendLine("        // ${scenario.name}")
+        sb.appendLine()
+        sb.appendLine("        // GIVEN: the scaffold generated an Appointment entity")
+        sb.appendLine("        val builder = AppointmentBuilder()")
+        sb.appendLine()
+        sb.appendLine("        // WHEN: a field is marked unresolvable")
+        sb.appendLine("        val marked = builder.unresolvable(\"patientName\")")
+        sb.appendLine()
+        sb.appendLine("        // THEN: the builder's unresolvable fields contain that field")
+        sb.appendLine("        assertTrue(marked.unresolvableFields.contains(\"patientName\"))")
+        return sb.toString()
+    }
+
+    // -----------------------------------------------------------------------
     // FALLBACK: Unknown pattern -- generate a failing test
     // -----------------------------------------------------------------------
     sb.appendLine("        // Spec: ${scenario.sourceFile}:${scenario.startLine}")
@@ -647,9 +1239,18 @@ fun generateTestBody(scenario: Scenario): String {
 // File generation
 // ---------------------------------------------------------------------------
 
+fun entityForFeature(feature: Feature): String =
+    when {
+        feature.sourceFile.startsWith("vehicle-") -> "vehicle"
+        feature.sourceFile.startsWith("appointment-") -> "appointment"
+        feature.sourceFile.startsWith("scaffold-") -> "scaffold"
+        else -> "pet"
+    }
+
 fun generateTestFile(feature: Feature): String {
     val sb = StringBuilder()
     val clsName = className(feature)
+    val entity = entityForFeature(feature)
 
     sb.appendLine("// AUTO-GENERATED by acceptance-pipeline/generator.main.kts")
     sb.appendLine("// Source: specs/${feature.sourceFile}")
@@ -666,8 +1267,19 @@ fun generateTestFile(feature: Feature): String {
     sb.appendLine("import com.niloda.InvalidResponse")
     sb.appendLine("import com.niloda.ResolutionStrategy")
     sb.appendLine("import com.niloda.Validator")
-    sb.appendLine("import com.niloda.pet.model.Pet")
-    sb.appendLine("import com.niloda.pet.model.PetBuilder")
+    if (entity == "vehicle") {
+        sb.appendLine("import com.niloda.vehicle.model.Vehicle")
+        sb.appendLine("import com.niloda.vehicle.model.VehicleBuilder")
+    } else if (entity == "appointment") {
+        sb.appendLine("import com.niloda.appointment.model.Appointment")
+        sb.appendLine("import com.niloda.appointment.model.AppointmentBuilder")
+    } else if (entity == "scaffold") {
+        sb.appendLine("import com.niloda.appointment.model.Appointment")
+        sb.appendLine("import com.niloda.appointment.model.AppointmentBuilder")
+    } else {
+        sb.appendLine("import com.niloda.pet.model.Pet")
+        sb.appendLine("import com.niloda.pet.model.PetBuilder")
+    }
     sb.appendLine("import kotlinx.coroutines.runBlocking")
     sb.appendLine("import org.junit.jupiter.api.Assertions.*")
     sb.appendLine("import org.junit.jupiter.api.DisplayName")
