@@ -1,24 +1,33 @@
 package com.niloda.pet.questions
 
 import ai.koog.agents.planner.goap.GOAPPlannerBuilder
-import com.niloda.pet.PetBuilder
-import arrow.core.raise.Raise
+import com.niloda.pet.model.PetBuilder
+import com.niloda.ActionWeights
 import com.niloda.GoalOrientedProcessor
-import com.niloda.Lens
-import com.niloda.InvalidResponse
 import com.niloda.Validator
-import com.niloda.ask
+import com.niloda.ask.ask
+import com.niloda.ask.toField
 
-context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>, raise: Raise<InvalidResponse>)
-fun askPetSpecies() {
+context(builder: GOAPPlannerBuilder<PetBuilder>, processor: GoalOrientedProcessor<PetBuilder>)
+fun askPetSpecies(weights: ActionWeights? = null) {
     ask(
-        entityName = "pet",
-        lens = Lens(
-            name = "species",
-            from = { it.species },
-            set = { builder, value -> builder.copy(species = value) }
-        ),
+        field =
+            toField(
+                property = PetBuilder::species,
+                entityName = "pet",
+                setValue = { builder: PetBuilder, value: String? ->
+                    builder.copy(species = value)
+                }
+            ),
         default = "set",
-        validator = Validator.requireNonBlank()
-    )
+    ).validateWith(
+        Validator.oneOf(
+            setOf(
+                "Horse",
+                "Cat",
+                "Dog",
+                "Fish"
+            )
+        )
+    ).resolveWith(weights = weights)
 }

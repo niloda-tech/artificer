@@ -1,6 +1,6 @@
 package com.niloda.schedule
 
-import com.niloda.pet.builder.Builder
+import com.niloda.builder.Builder
 import java.time.LocalDate
 
 @Builder

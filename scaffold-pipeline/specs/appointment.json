@@ -1,0 +1,59 @@
+{
+  "entity": {
+    "name": "Appointment",
+    "label": "appointment",
+    "package": "com.niloda.appointment",
+    "systemPrompt": "You are a goal-oriented appointment intake planner.",
+    "agentName": "appointment-goap-processor",
+    "propertiesFile": "appointment-processor.properties",
+    "analyzeInstruction": "Analyze the 'Current appointment state'. If specific details (like patient name or doctor) are present, use them to make the question more personal and dynamic.",
+    "clarifyingInstruction": "The user's previous answer was invalid. Rephrase the question to clarify what kind of answer is expected, using the current appointment state for context."
+  },
+  "fields": [
+    {
+      "name": "patientName",
+      "type": "String",
+      "fieldLabel": "patient name",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    },
+    {
+      "name": "doctorName",
+      "type": "String",
+      "fieldLabel": "doctor name",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    },
+    {
+      "name": "date",
+      "type": "String",
+      "fieldLabel": "appointment date (YYYY-MM-DD)",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "matching",
+        "errorReason": "Date must be in YYYY-MM-DD format",
+        "predicate": "{ response -> Regex(\"\"\"\\d{4}-\\d{2}-\\d{2}\"\"\").matches(response.trim()) }"
+      }
+    },
+    {
+      "name": "time",
+      "type": "String",
+      "fieldLabel": "appointment time",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "oneOf",
+        "values": ["9:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00", "16:00"]
+      }
+    },
+    {
+      "name": "reason",
+      "type": "String",
+      "fieldLabel": "reason for visit",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    }
+  ],
+  "cli": {
+    "intakeName": "Appointment intake"
+  }
+}

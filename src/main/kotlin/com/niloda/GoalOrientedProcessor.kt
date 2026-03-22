@@ -8,7 +8,8 @@ import ai.koog.agents.planner.goap.GOAPPlanner
 import ai.koog.prompt.executor.model.PromptExecutor
 
 open class GoalOrientedProcessor<B>(
-    private val promptExecutor: PromptExecutor,
+    val promptExecutor: PromptExecutor,
+    val models: ModelConfig,
     private val maxIterations: Int,
     private val agentName: String,
     private val questionFormatterAgent: QuestionFormatterAgent<B>,
@@ -37,9 +38,5 @@ open class GoalOrientedProcessor<B>(
         val question = questionFormatterAgent.formatQuestion(fieldName, currentState)
         return AskUser.execute(AskUser.Args(question)).trim()
     }
-
-//    suspend fun validateResponse(answer: String, validationPrompt: String, currentState: B): String? {
-//        return responseValidator.validate(answer, validationPrompt, currentState)
-//    }
 
 }

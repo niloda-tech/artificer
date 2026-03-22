@@ -1,8 +1,9 @@
+@file:Suppress("unused")
+
 package com.niloda
 
-import ai.koog.prompt.executor.clients.google.GoogleModels
+import com.niloda.config.AppProperties
 
-fun modelFor(properties: AppProperties) = when (properties.model.lowercase()) {
-    "gemini-2.5-flash", "gemini2_5flashlite" -> GoogleModels.Gemini2_5FlashLite
-    else -> GoogleModels.Gemini2_5FlashLite
-}
+@Deprecated("Use modelConfigFor() instead", replaceWith = ReplaceWith("modelConfigFor(properties)"))
+fun modelFor(properties: AppProperties): Nothing =
+    error("modelFor() is removed. Use modelConfigFor(properties) instead.")

@@ -4,3 +4,7 @@
 .vscode/
 build/
 **/build/
+
+# Acceptance test pipeline -- generated artifacts
+acceptance-pipeline/ir/
+src/test/kotlin/com/niloda/generated/

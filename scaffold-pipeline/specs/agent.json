@@ -1,0 +1,44 @@
+{
+  "entity": {
+    "name": "Agent",
+    "label": "agent",
+    "package": "com.niloda.agent",
+    "systemPrompt": "You are a goal-oriented agent intake planner.",
+    "agentName": "agent-goap-processor",
+    "propertiesFile": "agent-processor.properties",
+    "analyzeInstruction": "Analyze the 'Current agent state'. If specific details (like name or purpose) are present, use them to make the question more personal and dynamic.",
+    "clarifyingInstruction": "The user's previous answer was invalid. Rephrase the question to clarify what kind of answer is expected, using the current agent state for context."
+  },
+  "fields": [
+    {
+      "name": "name",
+      "type": "String",
+      "fieldLabel": "name",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "requireNonBlank"
+      }
+    },
+    {
+      "name": "purpose",
+      "type": "String",
+      "fieldLabel": "purpose",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "requireNonBlank"
+      }
+    },
+    {
+      "name": "tools",
+      "type": "List<String>",
+      "fieldLabel": "tools",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "requireNonBlank"
+      }
+    }
+  ],
+  "cli": {
+    "intakeName": "Agent intake"
+  }
+}

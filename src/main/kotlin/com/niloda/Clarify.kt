@@ -1,15 +1,14 @@
 package com.niloda
 
-import com.niloda.pet.builder.Buildable
+import com.niloda.builder.Buildable
 
-class Clarify<B, T, P>(
+class Clarify<B: Buildable<T, B>, T, V>(
     val maxIterations: Int = 1,
     val processor: GoalOrientedProcessor<B>,
-    val validator: Validator<P>,
+    val validator: Validator<V>,
     val markUnresolvable: (B, String) -> B,
-    val lens: Lens<B, P>,
-) : ResolutionStrategy<B, P>
-        where B : Buildable<T, B> {
+    val field: Field<B, T, V>,
+) : ResolutionStrategy<B, V> {
 
     override suspend fun resolve(
         invalidResponse: InvalidResponse,
@@ -31,7 +30,7 @@ class Clarify<B, T, P>(
             secondResponse
                 .fold(
                     ifLeft = { error -> currentInvalidResponse = error },
-                    ifRight = { return lens.on(currentState).with(it) }
+                    ifRight = { return field.on(currentState).withValue(it) }
                 )
             iteration++
         }

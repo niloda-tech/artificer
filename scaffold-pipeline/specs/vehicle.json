@@ -1,0 +1,64 @@
+{
+  "entity": {
+    "name": "Vehicle",
+    "label": "vehicle",
+    "package": "com.niloda.vehicle",
+    "systemPrompt": "You are a goal-oriented vehicle intake planner.",
+    "agentName": "vehicle-goap-processor",
+    "propertiesFile": "vehicle-processor.properties",
+    "analyzeInstruction": "Analyze the 'Current vehicle state'. If specific details (like make or model) are present, use them to make the question more personal and dynamic.",
+    "clarifyingInstruction": "The user's previous answer was invalid. Rephrase the question to clarify what kind of answer is expected, using the current vehicle state for context."
+  },
+  "fields": [
+    {
+      "name": "make",
+      "type": "String",
+      "fieldLabel": "make",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    },
+    {
+      "name": "model",
+      "type": "String",
+      "fieldLabel": "model",
+      "default": "\"set\"",
+      "validator": { "kind": "requireNonBlank" }
+    },
+    {
+      "name": "year",
+      "type": "Int",
+      "fieldLabel": "year of manufacture",
+      "default": "1",
+      "validator": {
+        "kind": "parsing",
+        "errorReason": "Must be a valid year between 1900 and 2030",
+        "parseExpression": "it.toIntOrNull()?.takeIf { n -> n in 1900..2030 }"
+      },
+      "isNullOrBlank": "{ it == null }"
+    },
+    {
+      "name": "color",
+      "type": "String",
+      "fieldLabel": "color",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "oneOf",
+        "values": ["White", "Black", "Silver", "Red", "Blue", "Gray", "Green"]
+      }
+    },
+    {
+      "name": "vin",
+      "type": "String",
+      "fieldLabel": "VIN (Vehicle Identification Number)",
+      "default": "\"set\"",
+      "validator": {
+        "kind": "matching",
+        "errorReason": "VIN must be exactly 17 characters",
+        "predicate": "{ response -> response.trim().length == 17 }"
+      }
+    }
+  ],
+  "cli": {
+    "intakeName": "Vehicle intake"
+  }
+}

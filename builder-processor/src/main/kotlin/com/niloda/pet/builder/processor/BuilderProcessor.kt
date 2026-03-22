@@ -110,8 +110,7 @@ class BuilderProcessor(
         return constructor.parameters.mapNotNull { param ->
             val name = param.name?.asString() ?: return@mapNotNull null
             val type = param.type.resolve()
-            val kotlinType = type.declaration.qualifiedName?.asString()?.let { qualifiedToSimple(it) }
-                ?: type.toString()
+            val kotlinType = renderType(type)
             val nullable = type.isMarkedNullable
             val sourceType = if (nullable) "$kotlinType?" else kotlinType
             PropertySpec(
@@ -121,6 +120,25 @@ class BuilderProcessor(
                 required = !nullable
             )
         }
+    }
+
+    private fun renderType(type: KSType): String {
+        val base = type.declaration.qualifiedName?.asString()?.let { qualifiedToSimple(it) }
+            ?: type.toString()
+        val args = type.arguments
+        if (args.isEmpty()) return base
+        val renderedArgs = args.joinToString(", ") { arg ->
+            val variance = when (arg.variance) {
+                Variance.STAR -> return@joinToString "*"
+                Variance.INVARIANT -> ""
+                Variance.COVARIANT -> "out "
+                Variance.CONTRAVARIANT -> "in "
+            }
+            val argType = arg.type?.resolve() ?: return@joinToString "*"
+            val nullable = if (argType.isMarkedNullable) "?" else ""
+            "$variance${renderType(argType)}$nullable"
+        }
+        return "$base<$renderedArgs>"
     }
 
     private fun qualifiedToSimple(qualifiedName: String): String {
@@ -176,7 +194,7 @@ class BuilderProcessor(
 
         return buildString {
             append(packageBlock)
-            append("import com.niloda.pet.builder.Buildable\n\n")
+            append("import com.niloda.builder.Buildable\n\n")
             append("data class $builderClassName(\n")
             append(constructorParams)
             append(",\n    val unresolvableFields: List<String> = emptyList()")
@@ -269,7 +287,7 @@ class BuilderProcessor(
     )
 
     companion object {
-        const val TARGET_ANNOTATION_NAME = "com.niloda.pet.builder.Builder"
+        const val TARGET_ANNOTATION_NAME = "com.niloda.builder.Builder"
     }
 }
 

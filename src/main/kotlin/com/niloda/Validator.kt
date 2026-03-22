@@ -1,11 +1,13 @@
 package com.niloda
 
+import ai.koog.prompt.executor.model.PromptExecutor
+import ai.koog.prompt.llm.LLModel
 import arrow.core.Either
 import arrow.core.left
 import arrow.core.right
 
 fun interface Validator<P> {
-    fun validate(userResponse: String?, fieldName: String): Either<InvalidResponse, P>
+    suspend fun validate(userResponse: String?, fieldName: String): Either<InvalidResponse, P>
 
     companion object {
 
@@ -47,6 +49,22 @@ fun interface Validator<P> {
             return matching(errorReason = "Must be one of: ${allowed.joinToString()}") { response ->
                 val candidate = if (ignoreCase) response.lowercase() else response
                 candidate in normalized
+            }
+        }
+
+        /** Validates the response using an LLM with a custom validation prompt. */
+        fun fromPrompt(
+            promptExecutor: PromptExecutor,
+            model: LLModel,
+            validationPrompt: String
+        ): Validator<String> {
+            val agent = ResponseValidatorAgent(promptExecutor, model)
+            return Validator { userResponse, fieldName ->
+                when (val result = agent.validate(userResponse, validationPrompt)) {
+                    is ValidatedResponse.Accepted -> result.value.right()
+                    is ValidatedResponse.Null -> InvalidResponse(fieldName, "Response is required").left()
+                    is ValidatedResponse.ClarifyingQuestion -> InvalidResponse(fieldName, result.value).left()
+                }
             }
         }
     }
